@@ -1,0 +1,37 @@
+{
+  "manifestVersion": 2,
+  "id": "sprites-two",
+  "name": "Sprites 2",
+  "version": "0.2.0",
+  "description": "Run independent Fly Sprites jobs and inspect project sleep blockers.",
+  "engines": { "orca": ">=1.4.310" },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [{ "kind": "workspace:read" }, { "kind": "agent:read" }],
+  "contributes": {
+    "events": [{ "on": "workspace.changed" }],
+    "commands": [
+      { "id": "local", "title": "Sprites 2 · Inspect local jobs" },
+      { "id": "observe", "title": "Sprites 2 · Refresh Fly state and usage" },
+      { "id": "identity", "title": "Sprites 2 · Show workspace ID for linking" }
+    ],
+    "statusBarItems": [
+      {
+        "id": "state",
+        "text": "Sprites · unknown",
+        "icon": "cloud",
+        "command": "local"
+      }
+    ],
+    "panels": [
+      {
+        "id": "projects",
+        "title": "Sprites 2",
+        "icon": "cloud",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ]
+  }
+}
