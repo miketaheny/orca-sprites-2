@@ -1,6 +1,6 @@
 # Sprites 2 for Orca
 
-Control an existing private Fly Sprite or fork a reviewed base from the focused workspace. Source preview for macOS and Linux. Live acceptance is pending. [Decisions](docs/decisions.md) · [Verification and listing gates](docs/acceptance.md)
+Control an existing private Fly Sprite or fork a reviewed base from the focused workspace. Source preview for macOS and Linux. A limited live runner pilot passed. UI and overnight acceptance remain open. [Decisions](docs/decisions.md) · [Verification and listing gates](docs/acceptance.md)
 
 ## Trust and setup
 

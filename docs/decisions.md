@@ -13,3 +13,5 @@
 ## Provenance
 
 Original implementation adapting the owner's job supervision and project checks. No third-party extension code or assets are bundled. References include the [Fly overview](https://docs.fly.io/sprites/sprites-2/overview), [transport limits](https://docs.fly.io/sprites/sprites-2/troubleshooting), [versioned schema](https://api.sprites.dev/openapi.json?version=2026-12-01) and [Fly CLI source](https://github.com/superfly/flyctl/tree/v0.5.35/internal/command/sprites). The plugin uses the installed Orca authoring contract.
+
+10. The macOS pilot exposed a false negative in local client discovery. BSD ps shortens a path in a nonfinal comm column, hiding a Fly executable installed under a long directory. Request ucomm on macOS and comm on Linux, with wide arguments on both. The regression simulates the observed truncation. The candidate scan found the real client and warned at 15 minutes while the installed build missed it. A matching client might be our own job. Keep the warning advisory and never close the process.

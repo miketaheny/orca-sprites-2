@@ -135,6 +135,17 @@ esac
             self.assertIn("forward", hints)
             self.assertNotIn("dev-box", hints)
 
+    def test_long_command_path_on_macos(self):
+        def ps(args):
+            self.assertIn("-axww", args)
+            if "ucomm" in args[-1]:
+                return b"16:00 flyctl /tools/versions/flyctl sprites exec --sprite sandbox"
+            return b"16:00 /tools/vers /tools/versions/flyctl sprites exec --sprite sandbox"
+
+        with patch.object(rt.sys, "platform", "darwin"), patch.object(rt, "run", side_effect=ps):
+            hints = rt.clients(project)
+            self.assertEqual(hints, ["Possible shared client ≥15 min · check owner"])
+
     def test_old_fly(self):
         with patch.object(rt, "run", return_value=b"flyctl v0.5.33 test"):
             self.assertRaises(ValueError, rt.binary, rt.fly)

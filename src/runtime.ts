@@ -142,8 +142,11 @@ def usage(p):
 def clients(p):
     names = [p["name"], *p.get("aliases", [])]
     hints = set()
+    # BSD ps truncates a long command path when another column follows comm.
+    # ucomm gives the executable name on macOS. Linux comm already does so.
+    executable = "ucomm" if sys.platform == "darwin" else "comm"
     for line in (
-        run(["ps", "-ax", "-o", "etime=,comm=,args="])
+        run(["ps", "-axww", "-o", f"etime=,{executable}=,args="])
         .decode(errors="replace")
         .splitlines()
     ):
