@@ -58,7 +58,6 @@ CHECKPOINT_TIMEOUT = 600
 MAX_BUNDLE_BYTES = 16 * 1024 * 1024
 CLIENT_BINS = ("ssh", "fly", "flyctl", "autossh", "sshuttle")
 
-_active_proc = None
 _active_pid_file = None
 _terminated = False
 
@@ -122,8 +121,14 @@ def _write_pid_file(pid_file, child_pid=None):
         pass
 
 
+def on_term(_signum, _frame):
+    global _terminated
+    if not _terminated:
+        _terminated = True
+        raise SafeError("terminated")
+
+
 def _run_managed(args, timeout=15, input_data=None, capture=True):
-    global _active_proc
     if _terminated:
         raise SafeError("terminated")
     proc = subprocess.Popen(
@@ -134,12 +139,11 @@ def _run_managed(args, timeout=15, input_data=None, capture=True):
         stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    _active_proc = proc
-    _write_pid_file(_active_pid_file, proc.pid)
     try:
+        _write_pid_file(_active_pid_file, proc.pid)
         out, _ = proc.communicate(input=input_data, timeout=timeout)
         return proc.returncode, out if out is not None else b""
-    except subprocess.TimeoutExpired:
+    except (subprocess.TimeoutExpired, SafeError):
         try:
             proc.terminate()
             proc.communicate(timeout=3)
@@ -151,7 +155,6 @@ def _run_managed(args, timeout=15, input_data=None, capture=True):
                 pass
         raise
     finally:
-        _active_proc = None
         _write_pid_file(_active_pid_file, None)
 
 
@@ -533,11 +536,11 @@ def provision(p, row, path, base_info=None):
         + shlex.quote(base["marker"])
         + "\n"
         "for name in .ssh .codex .git-credentials .fly .config/gh .sprites-two; do\n"
-        '  test ! -e "$name" && test ! -L "$name"\n'
+        '  test ! -e "$name"; test ! -L "$name"\n'
         "done\n"
         "if test -e /var/lib/tailscale || test -L /var/lib/tailscale; then\n"
-        "  test ! -L /var/lib/tailscale && test -d /var/lib/tailscale && test -r /var/lib/tailscale && test -x /var/lib/tailscale\n"
-        "  test ! -e /var/lib/tailscale/tailscaled.state && test ! -L /var/lib/tailscale/tailscaled.state\n"
+        "  test ! -L /var/lib/tailscale; test -d /var/lib/tailscale; test -r /var/lib/tailscale; test -x /var/lib/tailscale\n"
+        "  test ! -e /var/lib/tailscale/tailscaled.state; test ! -L /var/lib/tailscale/tailscaled.state\n"
         "fi\n"
         "git --version\n"
         "codex --version\n"
@@ -813,17 +816,6 @@ def supervise(p, row, path, probe, lease=None, transfer_data=None):
     _active_pid_file = pid_file
     _write_pid_file(pid_file, None)
 
-    def on_term(_signum, _frame):
-        global _terminated
-        _terminated = True
-        proc = _active_proc
-        if proc is not None:
-            try:
-                proc.terminate()
-            except OSError:
-                pass
-        raise SafeError("terminated")
-
     old_handler = None
     try:
         old_handler = signal.signal(signal.SIGTERM, on_term)
@@ -865,6 +857,8 @@ def supervise(p, row, path, probe, lease=None, transfer_data=None):
                 raise PreFlightError("invalid_action")
     except PreFlightError:
         state = "unknown" if probe else "failed"
+        if not probe and row["kind"] == "fork":
+            row["beforeSubmission"] = True
     except Exception:
         state = "unknown"
     finally:
@@ -1156,6 +1150,11 @@ def main(req):
                     not any(
                         r.get("destination") == p.get("destination")
                         and r["org"] == p["org"]
+                        and not (
+                            r.get("state") == "failed"
+                            and r.get("beforeSubmission") is True
+                            and not r.get("child")
+                        )
                         for r in rows
                     ),
                     "fork_exists",
@@ -1232,6 +1231,7 @@ def main(req):
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, on_term)
     try:
         print(json.dumps(main(json.loads(sys.stdin.readline()))))
     except SafeError as exc:

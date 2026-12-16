@@ -4,6 +4,7 @@ import json
 import os
 import re
 import signal
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -514,6 +515,23 @@ esac
         self.assertEqual(err["error"], "preflight_failed")
         self.assertEqual(list(rt.root.glob("op-*.json")), [])
 
+        unapproved["base"]["approvedClean"] = True
+        rt.save(rt.root / "config.json", dict(fly=rt.fly, projects=[unapproved]))
+        # Stub metadata lacks the pinned checkpoint. No fork was submitted.
+        for attempt in (1, 2):
+            view = self.invoke()
+            self.assertTrue(self.invoke("fork", view["revision"])["accepted"])
+            self.assertTrue(wait_until(lambda: len([
+                r for r in self.invoke()["rows"] if r["state"] == "failed"
+            ]) == attempt))
+
+        # Never infer pre-submission from a manually reconciled failure.
+        path = next(rt.root.glob("op-*.json"))
+        prior = json.loads(path.read_text(encoding="utf-8"))
+        prior.pop("beforeSubmission")
+        rt.save(path, prior)
+        self.assertEqual(self.invoke("fork", self.invoke()["revision"])["error"], "fork_exists")
+
     def test_serialized_monotonic_seen_cache(self):
         cache = rt.root / ("seen-" + rt.digest([project["org"], project["id"]]))
         now_ms = int(time.time() * 1000)
@@ -606,23 +624,36 @@ esac
         ):
             rt.provision(dict(p, tailscale=True), dict(row), rt.root / "rec-ts")
         script = captured["script"]
-        self.assertIn('test ! -e "$name" && test ! -L "$name"', script)
-        self.assertIn("test ! -L /var/lib/tailscale && test -d /var/lib/tailscale && test -r /var/lib/tailscale && test -x /var/lib/tailscale", script)
         self.assertLess(script.index("tailscale set --hostname="), script.index("mkdir .sprites-two"))
 
-        # Execute generated script against a guest home with dangling .ssh symlink -> must fail!
-        guest_home = self.home / "guest-dangling"
-        guest_home.mkdir()
-        (guest_home / ".clean-base").write_text("clean\n", encoding="utf-8")
-        os.symlink("/nonexistent-target", guest_home / ".ssh")
-        rc = subprocess.run(
-            ["sh", "-c", script],
-            env={"HOME": str(guest_home), "PATH": "/usr/bin:/bin"},
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        ).returncode
-        self.assertNotEqual(rc, 0)
-        self.assertFalse((guest_home / ".sprites-two").exists())
+        # Never inspect real host Tailscale state. Exercise the guards alone so
+        # a missing guest tool cannot mask a false pass.
+        ts = self.home / "tailscale"
+        script = script.replace("/var/lib/tailscale", shlex.quote(str(ts)))
+        guards = script.split("git --version")[0]
+        guest = self.home / "guest"
+        guest.mkdir()
+        (guest / ".clean-base").write_text("clean\n", encoding="utf-8")
+
+        def check_clean():
+            return subprocess.run(
+                ["sh", "-c", guards], env={"HOME": str(guest), "PATH": "/usr/bin:/bin"}
+            ).returncode
+
+        self.assertEqual(check_clean(), 0)
+        for path in [guest / ".ssh", guest / ".codex", ts / "tailscaled.state"]:
+            path.parent.mkdir(exist_ok=True)
+            with self.subTest(path=path.name):
+                path.touch()
+                self.assertNotEqual(check_clean(), 0)
+            path.unlink()
+            path.symlink_to("missing")
+            self.assertNotEqual(check_clean(), 0)
+            path.unlink()
+        ts.rmdir()
+        ts.symlink_to(guest)
+        self.assertNotEqual(check_clean(), 0)
+        ts.unlink()
 
         # Execute generated script with failing tailscale -> must fail BEFORE creating .sprites-two or project!
         guest_ts = self.home / "guest-ts-fail"
@@ -794,8 +825,9 @@ if [ "$1" = version ]; then echo 'flyctl v0.5.35 test'; exit; fi
 case "$2" in
  api) cat "$HOME/info";;
  exec)
+   trap '' TERM
    echo $$ > "{child_pid_file}"
-   exec sleep 30;;
+   exec sleep 7;;
  *) exit 1;;
 esac
 """,
