@@ -4,10 +4,12 @@ export type RecordRow = {
   state: string;
   at: number;
   ended?: number;
+  claim?: string;
   checkpoint?: string;
   child?: string;
 };
 export type Snapshot = {
+  existing?: boolean;
   title: string;
   state: string;
   at: number;
@@ -16,7 +18,7 @@ export type Snapshot = {
   hints: string[];
   rows: RecordRow[];
 };
-export type Request = { action: string; revision?: string };
+export type Request = { action: string; revision?: string; localPath?: string };
 export type ChangedEvent = {
   refresh?: boolean;
   clear?: boolean;

@@ -8,6 +8,7 @@ import type { Request, Snapshot } from "./protocol";
 export const INVOKE_TIMEOUT_MS = 55000;
 
 const SAFE_ENV_KEYS = [
+  "MOONPOOL_PROFILE",
   "XDG_CONFIG_HOME",
   "FLY_CONFIG_DIR",
   "HTTPS_PROXY",
@@ -136,7 +137,15 @@ export function createActivate(runInvoke: InvokeFn = invoke) {
       const current = await orca.host.call("workspace.readContext");
       const ws = current?.workspaceId;
       if (!ws) throw Error("Select a linked workspace");
-      if (!["observe", "local"].includes(request.action)) {
+      if (request.action === "verify" || request.action === "onboard" || request.action === "fork") {
+        const inventory = await orca.host.call("workspace.list");
+        const matches = inventory.workspaces.filter(row => row.id === ws);
+        if (inventory.truncated || matches.length !== 1 ||
+            matches[0].hostId !== "local" || !matches[0].path.startsWith("/"))
+          throw Error("Select one verified local workspace with a local path");
+        request = { ...request, localPath: matches[0].path };
+      }
+      if (!["observe", "local", "onboard", "verify"].includes(request.action)) {
         if (!request.revision) throw Error("Confirm in panel");
         await runInvoke(ws, request, logError);
         request = { action: "local" };
@@ -194,7 +203,7 @@ export function createActivate(runInvoke: InvokeFn = invoke) {
         if (seq !== focusSeq) return;
         await orca.host.call("statusBar.update", {
           id: "state",
-          text: "Sprites · unknown",
+          text: "Moonpool · unknown",
           tooltip: "Select a linked workspace",
           tone: "warning",
         });
@@ -208,7 +217,7 @@ export function createActivate(runInvoke: InvokeFn = invoke) {
         if (seq !== focusSeq) return;
         await orca.host.call("statusBar.update", {
           id: "state",
-          text: "Sprites · unknown",
+          text: "Moonpool · unknown",
           tooltip: "Refresh local jobs",
           tone: "warning",
         });

@@ -4,6 +4,7 @@ import json
 import os
 import re
 import signal
+import runpy
 import shlex
 import subprocess
 import sys
@@ -94,6 +95,302 @@ esac
         rt.save(rt.root / "config.json", self.cfg)
         (rt.root / "config.json").chmod(0o600)
 
+    def agency(self):
+        return runpy.run_path("agency.py", init_globals={"shared_runtime": rt})["handle"].__globals__
+
+    def test_profile_and_budget(self):
+        with patch.dict(os.environ, {"MOONPOOL_PROFILE": "other", "HOME": str(self.home)}):
+            other = runpy.run_path("moonpool.py")["runtime"]
+            self.assertNotEqual(rt.root, other.root)
+            self.assertEqual(other.main(dict(action="local", workspace="one"))["state"], "Setup needed")
+            self.assertFalse((other.root / "config.json").exists())
+        rt.save(rt.root / "config.json", dict(self.cfg, dailyOperations=1))
+        gate = self.agency()["locked"]
+
+        def attempt(_):
+            with gate():
+                try:
+                    rt.reserve()
+                    return True
+                except rt.SafeError as exc:
+                    self.assertEqual(exc.code, "operation_limit")
+                    return False
+        with ThreadPoolExecutor(8) as pool:
+            self.assertEqual(sum(pool.map(attempt, range(8))), 1)
+
+    def test_empty_profile_and_hosted_boundary(self):
+        a = self.agency()
+        guard = a["owner"]["check_hosted"]
+        status = dict(BackendState="Running", MagicDNSSuffix="garden.ts.net")
+        guard("garden.ts.net", dict(ControlURL="https://controlplane.tailscale.com"), status)
+        for origin in ("https://control.example.org", "https://login.tailscale.com.example.org", ""):
+            self.assertRaises(rt.SafeError, guard, "garden.ts.net", dict(ControlURL=origin), status)
+        (rt.root/"config.json").unlink()
+        for action in ("local", "onboard"):
+            self.assertEqual(rt.main(dict(action=action, workspace="new"))["state"], "Setup needed")
+        self.assertEqual(list(rt.root.iterdir()), [])
+
+    def test_first_pairing_preference(self):
+        a = self.agency()
+        path = rt.root / "planning-base.json"
+        self.assertIsNone(a["planning_preference"]())
+        pref = dict(org="example", volume="disk", reference="cp:ZGlzaw:v1",
+                    base=dict(name="first", id="base-id", marker="clean", checkpoint="v1"))
+        rt.save(path, dict(pref, reference="cp:other:v1"))
+        self.assertRaises(rt.SafeError, a["planning_preference"])
+        rt.save(path, pref)
+        self.exercise_preference(pref, "agency.py")
+
+    def exercise_preference(self, pref, selector):
+        import contextlib
+        import io
+        a = self.agency()
+        paired = dict(item=dict(bot="helper"), bots=["helper"], number="1", bases={},
+                      controllerProfile=rt.controller)
+        answers = ["", "", "clean", "yes", "alternate", "example", "alt-id", "v2",
+                   "clean", "clean", "", "", "", "", "save", ""]
+        with patch.dict(a, pair_owner=lambda: (paired, [dict(name="helper", id="helper")]),
+                        discover=lambda: ("example/garden", None)), \
+             patch.object(sys, "platform", "darwin"), patch.object(sys.stdin, "isatty", return_value=True), \
+             contextlib.redirect_stdout(io.StringIO()), patch.object(sys.stdout, "isatty", return_value=True), \
+             patch("shutil.which", return_value="/fake"), patch.object(rt, "binary"), \
+             patch("builtins.input", side_effect=answers), patch.object(rt, "run", side_effect=AssertionError):
+            a["setup"]()
+        planner = runpy.run_path(selector, init_globals={"shared_runtime": rt})
+        policy = planner["read"](planner["policy_file"])
+        self.assertEqual(policy["default"], pref["base"]["name"])
+        self.assertEqual(policy["bases"][policy["default"]],
+                         dict(org=pref["org"], base=dict(pref["base"], approvedClean=True)))
+        slot = rt.main(dict(action="onboard", workspace="new", localPath=str(self.home)))["hints"][0].split()[-1]
+        args = dict(slot=slot, repo="example/garden", destination="garden")
+        with patch.object(rt, "ten_gate", wraps=rt.ten_gate) as gate, \
+             patch.object(rt, "run", side_effect=AssertionError), patch.object(rt, "launch", side_effect=AssertionError):
+            for extra, name in [({}, policy["default"]), (dict(base="alternate"), "alternate")]:
+                result = planner["plan_project"](policy, dict(args, **extra))
+                self.assertEqual(result["state"], "blocked")
+                self.assertEqual(gate.call_args.args[0]["base"]["name"], name)
+                self.assertEqual(result["selection"]["base"], name)
+                self.assertFalse(result["executable"])
+                self.assertNotIn("decision", result)
+            self.assertRaises(rt.SafeError, planner["plan_project"], policy, dict(args, base="unknown"))
+        self.assertFalse((rt.root / "operations.json").exists())
+
+    def test_controller_blocks_before_inspecting_source(self):
+        a = self.agency()
+        result = rt.main(dict(action="onboard", workspace="new", localPath=str(self.home)))
+        slot = result["hints"][0].split()[-1]
+        base = dict(id="base-id", name="base", marker="clean", checkpoint="v1", approvedClean=True)
+        policy = dict(item=dict(bot="helper"), bots=["helper"], number="1", repos=["example/garden"],
+                      bases=dict(base=dict(org="example", base=base)), default="base", preview=False, port=5173)
+        source = dict(repo="example/garden", revision="a"*40, stack="unknown", manager="ambiguous",
+                      dev="none", detectedPort=None)
+        args = dict(repo=source["repo"], slot=slot, destination="garden")
+        with patch.dict(a, inspect_repo=lambda _: self.fail("read source")), patch.object(rt,"launch") as launch:
+            response = a["plan_project"](policy,args)
+            self.assertEqual(response["state"],"blocked")
+            self.assertEqual(len(response["tools"]),11)
+            launch.assert_not_called()
+
+    def test_plan_only_and_workspace(self):
+        # Isolate legacy behavior. test_ten.py exercises the real gate.
+        stub = patch.object(rt, "ten_gate", return_value=rt.TEN_LOCK)
+        stub.start()
+        self.addCleanup(stub.stop)
+        a = self.agency()
+        result = rt.main(dict(action="onboard", workspace="new", localPath=str(self.home)))
+        slot = result["hints"][0].split()[-1]
+        base = dict(id="base-id", name="base", marker="clean", checkpoint="v1", approvedClean=True)
+        policy = dict(item=dict(bot="helper"), bots=["helper"], number="1", repos=["example/garden"],
+                      bases=dict(base=dict(org="example", base=base)), default="base", preview=False, port=5173)
+        source = dict(repo="example/garden", revision="a"*40, stack="unknown", manager="ambiguous",
+                      dev="none", detectedPort=None)
+        args = dict(repo=source["repo"], slot=slot, destination="garden")
+        with patch.dict(a, inspect_repo=lambda _: source, item=lambda _: ({}, [{"id":"e1"}])), \
+             patch.object(rt, "run", side_effect=AssertionError), patch.object(rt, "launch") as launch:
+            proposal = a["plan_project"](policy, args)
+            decision = a["read"](rt.root / ("decision-" + proposal["decision"] + ".json"))
+            self.assertEqual(decision["plan"]["steps"], ["fork", "seed"])
+            self.assertEqual(decision["plan"]["preview"], "off")
+            launch.assert_not_called()
+            self.assertFalse((rt.root / "operations.json").exists())
+            rt.save(rt.root / (slot + ".json"), rt.workspace_pin("other", str(self.home)))
+            self.assertRaises(rt.SafeError, a["plan_project"], policy, args)
+
+    def test_scoped_history(self):
+        base = dict(project, base=dict(checkpoint="v1", id=project["id"], name=project["name"]))
+        endpoint = dict(endpoint=dict(port=8080, protocol="http"), restart="always", desired_state="running")
+        service = dict(endpoint, exposure="authenticated", grants=[],
+                       internal_url="http://test.sprite.internal", public_url="https://test.sprites.app")
+        manifest = dict(services=dict(http=endpoint), updated_at=1, generation="g")
+        cfg = dict(init="auto", auto_idle=True, ephemeral_disk=False, image_visibility="public",
+                   image_url="ghcr.io/superfly/s2-default@sha256:" + "a"*64,
+                   max_cpus=8, max_disk_gb=100, max_ram_gb=8)
+        x = dict(metadata, rootfs_volume_id="vol1", current_checkpoint_id="cp:dm9sMQ:v1",
+                 config=cfg, services=dict(http=service), service_manifest=manifest, labels=[],
+                 secret_env_names=[], access_policy=dict(required_labels=[]),
+                 url_settings=dict(auth="sprite", private_access="admins"))
+        entry = dict(id="v1", create_time="2026-01-01T00:00:00Z", is_auto=False)
+
+        def check(history, detail, latest, code=b"200"):
+            replies = [json.dumps(v).encode() + code for v in (history, detail, latest)]
+            with patch.object(rt, "run", side_effect=replies):
+                rt.checkpoint(base, x)
+        check([dict(entry, id="older"), entry], entry, x)
+        for hist, detail, latest in [
+            ([], entry, x), ([entry, entry], entry, x), ([entry], {}, x),
+            ([entry], dict(entry, comment="different"), x), ([entry], entry, dict(x, id="other")),
+            ([entry], dict(entry, sprite_id="other"), x), ([dict(id="v1")], dict(id="v1"), x)
+        ]:
+            self.assertRaises(rt.SafeError, check, hist, detail, latest)
+        self.assertRaises(rt.SafeError, check, [entry], entry, x, b"500")
+        with patch.object(rt, "run", side_effect=OSError):
+            self.assertRaises(rt.SafeError, rt.checkpoint, base, x)
+        for change in [
+            dict(rootfs_volume_id="vol2"), dict(metadata, current_checkpoint_id="cp:wrong:v1"),
+            dict(metadata, current_checkpoint_id="cp:dm9sMQ==:v1"), dict(name="other"), dict(organization="other"),
+            dict(id="other"), dict(labels=["extra"]), dict(secret_env_names=["extra"]),
+            dict(url_settings=dict(auth="sprite", private_access="members")),
+            dict(service_manifest=None), dict(services=dict(http=service, extra={})),
+            *(dict(config=dict(cfg, **c)) for c in [dict(auto_idle=1), dict(ephemeral_disk=True),
+              dict(image_auth={}), dict(env={"a":"b"}), dict(init="custom"), dict(image_url="custom")]),
+            *(dict(services=dict(http=dict(service, **c))) for c in [dict(command="run"), dict(process={}),
+              dict(exposure="public"), dict(grants=["extra"]), dict(endpoint=dict(port=8081, protocol="http"))]),
+            dict(service_manifest=dict(manifest, services=dict(http=dict(endpoint, command="run"))))
+        ]:
+            self.assertRaises(rt.SafeError, rt.base_reference, base, dict(x, **change))
+
+    def test_checkpoint_ownership(self):
+        base = dict(project, base=dict(checkpoint="v1", name=project["name"], id=project["id"]))
+        for origin in ("foreign", None, project["id"]):
+            replies = ['["v1"]', json.dumps(dict(checkpoint_id="v1", sprite_id=origin))]
+            with patch.object(rt, "run", side_effect=replies):
+                if origin == project["id"]:
+                    rt.checkpoint(base, dict(metadata, current_checkpoint_id="cp:v1"))
+                else:
+                    self.assertRaises(rt.SafeError, rt.checkpoint, base, dict(metadata, current_checkpoint_id="v1"))
+
+    def test_verified_job_and_replay(self):
+        a = self.agency()
+        policy = dict(account="person", number="1", item=dict(uid="item", bot="helper", chat="chat"))
+        rt.save(a["policy_file"], policy)
+        access = dict(project, phoneEnabled=True, botId="helper", revision="a"*40)
+        rt.save(a["config"], dict(self.cfg, moonpool=dict(garden=access)))
+        obj = dict(number=1, uid="item", owner=dict(botId="helper"), chat=dict(id="chat"), status="open")
+        events = [dict(id="e1")]
+        with patch.dict(a, orca=lambda *_: dict(item=obj, events=events)), \
+             patch.object(rt, "bot_call", return_value={}) as submit:
+            proposal = a["handle"]("garden", "request_job", dict(task="", mode="check"))
+            args = dict(decision=proposal["decision"], task="")
+            ask = dict(context=proposal["context"], questions=[dict(prompt=a["question"], options=a["options"])])
+            actor = dict(kind="bot")
+            person = dict(accountId="person")
+            events.extend([dict(id="e2", kind="commented", actor=actor, data=dict(ask=ask)),
+                           dict(id="e3", kind="commented", actor=dict(kind="owner", person=person),
+                                data=dict(answers="e2", text=a["accept"]))])
+            def rejected():
+                self.assertRaises(rt.SafeError, a["handle"], "garden", "apply", args)
+            rejected()
+            actor["botId"] = "wrong"
+            rejected()
+            actor["botId"] = "helper"
+            person["accountId"] = "wrong"
+            rejected()
+            person["accountId"] = "person"
+            events.append(dict(events[-1], id="e4"))
+            rejected()
+            events.pop()
+            with patch.object(time, "time", return_value=time.time()+901):
+                rejected()
+            submit.assert_not_called()
+            a["handle"]("garden", "apply", args)
+            rejected()
+            submit.assert_called_once()
+
+    def test_registration_argv_and_discovery(self):
+        a = self.agency()
+        folder = self.home / "My Tools"
+        folder.mkdir()
+        (folder / "moonpool.py").touch()
+        calls = []
+
+        def fake(policy, command, *args):
+            if command == "list":
+                return dict(bots=[dict(id="helper")])
+            if args[0] == "add":
+                calls.append(shlex.split(args[1]))
+                return dict(tool=dict(name="garden"))
+            return dict(own=[dict(name="garden")] if calls else [], inherited=[])
+        with patch.dict(a, orca=fake, here=folder):
+            a["registration"](dict(python=sys.executable, orca=sys.executable), "helper", "garden")
+        self.assertEqual(calls[0][2], str(folder / "moonpool.py"))
+        with patch("builtins.input", return_value=""), patch.object(rt, "run") as run:
+            self.assertEqual(a["discover"](), (None, None))
+            run.assert_not_called()
+
+    def test_network_local_and_conflict(self):
+        owner = self.agency()["owner"]
+        network = dict(project, hostname="garden", domain="example.ts.net", approved=True)
+        cfg = dict(self.cfg, networks=dict(garden=network))
+        rt.save(rt.root / "config.json", cfg)
+        with patch.object(rt, "run", side_effect=AssertionError):
+            self.assertEqual(owner["step"]("garden", "local"), "new")
+            cfg["networks"]["other"] = network
+            rt.save(rt.root / "config.json", cfg)
+            self.assertRaises(rt.SafeError, owner["step"], "garden", "local")
+
+    def test_wrong_controller_config(self):
+        rt.save(rt.root / "config.json", dict(self.cfg, controllerProfile="other"))
+        self.assertRaises(rt.SafeError, rt.main, dict(action="local", workspace="one"))
+
+    def test_resume_project_checks_original_evidence_and_child(self):
+        # Isolate legacy behavior. test_ten.py exercises the real gate.
+        stub = patch.object(rt, "ten_gate", return_value=rt.TEN_LOCK)
+        stub.start()
+        self.addCleanup(stub.stop)
+        a = self.agency()
+        slot = rt.main(dict(action="onboard", workspace="new", localPath=str(self.home)))["hints"][0].split()[-1]
+        base = dict(id="base-id", name="base", marker="clean", checkpoint="v1", approvedClean=True)
+        policy = dict(account="owner", item=dict(bot="helper"), bots=["helper"], number="1",
+                      repos=["example/garden"], bases=dict(base=dict(org="example", base=base)),
+                      default="base", preview=False, port=5173)
+        rt.save(a["policy_file"], policy)
+        source = dict(repo="example/garden", revision="a"*40, stack="unknown", manager="ambiguous",
+                      dev="none", detectedPort=None)
+        events = [dict(id="e1")]
+
+        def simulate(p, action, active, gate, transfer_data, grant):
+            row = dict(a["owner"]["identity"](p), **grant, kind=action, key=KEY_A if action=="fork" else KEY_B,
+                       state="success", at=1)
+            if action == "fork":
+                row.update(linked=True, child="child-id", destination=p["destination"])
+            rt.save(rt.root / ("op-" + row["key"] + ".json"), row)
+            return row
+        with patch.dict(a, inspect_repo=lambda _: source, item=lambda _: ({}, events),
+                        pack=lambda _: b"pack", registration=lambda *_: None), \
+             patch.object(rt, "launch", side_effect=simulate) as launch, \
+             patch.object(rt, "info"), patch.object(rt,"checkpoint"):
+            def handle(action, **kwargs):
+                return a["handle"](a["manager"], action, kwargs)
+            proposal = handle("plan", slot=slot, repo=source["repo"], destination="garden")
+            ask = dict(context=proposal["context"], questions=[dict(prompt=a["question"], options=a["options"])])
+            actor = dict(kind="bot", botId="helper")
+            events.extend([dict(id="e2", kind="commented", actor=actor, data=dict(ask=ask)),
+                           dict(id="e3", kind="commented", actor=dict(kind="owner", person=dict(accountId="owner")),
+                                data=dict(answers="e2", text=a["accept"]))])
+            args = dict(decision=proposal["decision"])
+            handle("apply", **args)
+            actor.pop("botId")
+            self.assertRaises(rt.SafeError, handle, "apply", **args)
+            actor["botId"] = "helper"
+            original = a["read"](a["config"])
+            rt.save(a["config"], dict(original, dailyOperations=1))
+            self.assertRaises(rt.SafeError, handle, "apply", **args)
+            rt.save(a["config"], original)
+            handle("apply", **args)
+            self.assertEqual(handle("apply", **args)["state"], "registered")
+            self.assertRaises(rt.SafeError, handle, "apply", **args)
+            self.assertEqual(launch.call_count, 2)
+
     def invoke(self, action="local", rev="", workspace="one"):
         args = dict(workspace=workspace, action=action, revision=rev)
         out = subprocess.check_output(
@@ -109,6 +406,53 @@ esac
             timeout=10,
         )
         return json.loads(out)
+
+    def test_moonpool_ticket_and_panel_share_one_job(self):
+        policy = dict(project, tickets={"one": "check"}, approveSpend=True)
+        self.cfg["moonpool"] = {"garden": policy}
+        rt.save(rt.root / "config.json", self.cfg)
+
+        def call(name, **args):
+            request = dict(jsonrpc="2.0", id=1, method="tools/call",
+                           params=dict(name="moonpool_" + name, arguments=args))
+            out = subprocess.check_output(
+                [sys.executable, "-IB", "moonpool.py", "garden"],
+                input=json.dumps(request) + "\n", text=True, timeout=10,
+                env={"HOME": str(self.home), "PATH": "/usr/bin:/bin"},
+            )
+            result = json.loads(out)["result"]
+            value = result["content"][0]["text"]
+            return value if result.get("isError") else json.loads(value)
+
+        args = dict(ticket="one", mode="check", task="")
+        self.assertEqual(call("submit", **args, workspace="two"), "invalid_request")
+        self.assertEqual(call("submit", ticket="one", mode="build", task="edit"), "not_approved")
+        with ThreadPoolExecutor(2) as pool:
+            a, b = pool.map(lambda _: call("submit", **args), range(2))
+        key = a["job"]
+        self.assertEqual(b["job"], key)
+        self.assertTrue(wait_until(lambda: call("status", ticket="one")["state"] == "success"))
+        self.assertEqual([r["key"] for r in self.invoke()["rows"]], [key])
+        self.assertEqual(call("submit", ticket="one", mode="review", task="read"), "ticket_used")
+        self.assertEqual(call("recover", job=key), "not_approved")
+        policy["id"] = "different"
+        rt.save(rt.root / "config.json", self.cfg)
+        self.assertEqual(call("status", job=key), "target_changed")
+
+    def test_moonpool_guest_input_and_private_result(self):
+        row = dict(key=KEY_A, kind="build", ticket="one")
+        data = b"task with $(echo private) and quotes '"
+        with patch.object(rt, "execute", return_value=53) as execute:
+            self.assertEqual(rt.job(project, row, data), "success")
+            _, script, payload = execute.call_args.args
+            self.assertEqual(payload, data)
+            self.assertNotIn("private", script)
+            self.assertIn("workspace-write", script)
+            self.assertEqual(row["claim"], "blocked")
+        with patch.object(rt, "execute", return_value=1) as execute:
+            with self.assertRaises(rt.SafeError):
+                rt.recover(project, row)
+            self.assertNotIn("codex", execute.call_args.args[1])
 
     def test_detached_race_and_lease_cleanup(self):
         rev = self.invoke()["revision"]
@@ -174,7 +518,7 @@ esac
         ps_lines = (
             b" 101 15:01 ssh /usr/bin/ssh -fNL 8080:127.0.0.1:80 dev-box\n"
             b" 102 02:00 ssh ssh unrelated\n"
-            b" 103 01-00:05:10 fly /Users/me/My Tools/fly sprites console dev-box\n"
+            b" 103 01-00:05:10 fly /tmp/example/My Tools/fly sprites console dev-box\n"
             b" 104 00:10 Python /opt/homebrew/bin/python3 /opt/homebrew/bin/sshuttle -r dev-box 10.0.0.0/8\n"
             b" 105 00:20 flyctl /usr/local/bin/flyctl sprites exec --no-port-forward --sprite dev-box -- ls /tmp/proxy/app\n"
             b" 106 bad-etime ssh ssh dev-box\n"
@@ -223,7 +567,7 @@ esac
             b" 301 00:30 ssh ssh -W host:22 dev-box\n",
             b" 302 00:30 ssh ssh -J bastion dev-box\n",
             b" 303 00:30 fly fly sprites console --port-forward --sprite dev-box\n",
-            b" 304 00:30 flyctl /Users/me/My Tools/flyctl sprites proxy 8080 --sprite dev-box\n",
+            b" 304 00:30 flyctl /tmp/example/My Tools/flyctl sprites proxy 8080 --sprite dev-box\n",
             b" 305 00:30 fly /usr/local/bin/fly proxy 8080:80 -a dev-box\n",
         ]:
             with patch.object(rt, "run", return_value=line):
@@ -302,6 +646,13 @@ esac
                 )
 
     def test_checkpoint_fork_ambiguity_and_preflight_failed(self):
+        # Isolate legacy behavior. test_ten.py exercises the real gate.
+        stub = patch.object(rt, "ten_gate", return_value=rt.TEN_LOCK)
+        stub.start()
+        self.addCleanup(stub.stop)
+        history = patch.object(rt, "checkpoint")
+        history.start()
+        self.addCleanup(history.stop)
         meta_cp = dict(metadata, current_checkpoint_id="v1")
         for kind in ["checkpoint", "fork"]:
             row = dict(kind=kind, key=KEY_A)
@@ -386,6 +737,10 @@ esac
         self.assertFalse((self.home / ".sprites-two" / KEY_B).exists())
 
     def test_git_transfer_and_guards(self):
+        # Isolate legacy behavior. test_ten.py exercises the real gate.
+        stub = patch.object(rt, "ten_gate", return_value=rt.TEN_LOCK)
+        stub.start()
+        self.addCleanup(stub.stop)
         local = self.home / "local"
         subprocess.check_call(["git", "init", "-q", local])
 
@@ -428,7 +783,7 @@ esac
                 stderr=subprocess.DEVNULL,
             ).returncode
 
-        with patch.object(rt, "execute", side_effect=guest):
+        with patch.object(rt, "execute", side_effect=guest), patch.object(rt, "info"), patch.object(rt, "ten_shell", return_value=""):
             self.assertEqual(rt.transfer(p), "success")
             # Re-sending when refs/sprites/<tip> already exists returns failed (exit 43), not unknown
             self.assertEqual(rt.transfer(p), "failed")
@@ -517,19 +872,14 @@ esac
 
         unapproved["base"]["approvedClean"] = True
         rt.save(rt.root / "config.json", dict(fly=rt.fly, projects=[unapproved]))
-        # Stub metadata lacks the pinned checkpoint. No fork was submitted.
-        for attempt in (1, 2):
+        for _ in range(2):
             view = self.invoke()
-            self.assertTrue(self.invoke("fork", view["revision"])["accepted"])
-            self.assertTrue(wait_until(lambda: len([
-                r for r in self.invoke()["rows"] if r["state"] == "failed"
-            ]) == attempt))
+            self.assertEqual(self.invoke("fork", view["revision"])["error"], "ten_independent_proof_required")
+            self.assertEqual(list(rt.root.glob("op-*.json")), [])
 
-        # Never infer pre-submission from a manually reconciled failure.
-        path = next(rt.root.glob("op-*.json"))
-        prior = json.loads(path.read_text(encoding="utf-8"))
-        prior.pop("beforeSubmission")
-        rt.save(path, prior)
+        # A reconciled failure does not establish safe retry.
+        rt.save(rt.root / ("op-" + KEY_A + ".json"),
+                dict(project, kind="fork", destination="child", key=KEY_A, state="failed", at=1))
         self.assertEqual(self.invoke("fork", self.invoke()["revision"])["error"], "fork_exists")
 
     def test_serialized_monotonic_seen_cache(self):
@@ -556,6 +906,10 @@ esac
         self.assertTrue(any("≥15 min apart" in h for h in res["hints"]))
 
     def test_fork_link_origin_guards_and_clean_base_script(self):
+        # Isolate legacy behavior. test_ten.py exercises the real gate.
+        stub = patch.object(rt, "ten_gate", return_value=rt.TEN_LOCK)
+        stub.start()
+        self.addCleanup(stub.stop)
         base = dict(
             id=project["id"],
             name=project["name"],
@@ -568,6 +922,9 @@ esac
         reply = json.dumps(
             dict(sprite_name="child", sprite=dict(id="sprite-two"), checkpoint="v1")
         )
+        history = patch.object(rt, "checkpoint")
+        history.start()
+        self.addCleanup(history.stop)
         base_meta = dict(metadata, config=None, current_checkpoint_id="cp:v1")
         child_meta_ok = dict(
             metadata,
@@ -589,7 +946,7 @@ esac
             self.assertEqual(row["child"], "sprite-two")
             self.assertNotIn("linked", row)
 
-        # Also works when fork_origin is null
+        # A missing origin cannot authorize initialization.
         child_meta_null = dict(metadata, id="sprite-two", name="child", fork_origin=None)
         with (
             patch.object(
@@ -597,6 +954,14 @@ esac
                 "info",
                 side_effect=lambda tp: base_meta if tp["id"] == project["id"] else child_meta_null,
             ),
+            patch.object(rt, "run", return_value=reply),
+            patch.object(rt, "execute", return_value=0),
+        ):
+            rt.supervise(p, row, rt.root / "record", False)
+            self.assertEqual(row["state"], "unknown")
+            self.assertNotIn("linked", row)
+        with (
+            patch.object(rt, "info", side_effect=info_seq),
             patch.object(rt, "run", return_value=reply),
             patch.object(rt, "execute", return_value=0),
         ):
@@ -640,8 +1005,25 @@ esac
                 ["sh", "-c", guards], env={"HOME": str(guest), "PATH": "/usr/bin:/bin"}
             ).returncode
 
+        (guest / ".clean-base").chmod(0o600)
         self.assertEqual(check_clean(), 0)
-        for path in [guest / ".ssh", guest / ".codex", ts / "tailscaled.state"]:
+        marker = guest / ".clean-base"
+        marker.unlink()
+        self.assertNotEqual(check_clean(), 0)
+        marker.write_text("wrong\n")
+        self.assertNotEqual(check_clean(), 0)
+        marker.rename(guest / "other")
+        (guest / "other").write_text("clean\n")
+        marker.symlink_to("other")
+        self.assertNotEqual(check_clean(), 0)
+        marker.unlink()
+        marker.write_text("clean\n")
+        marker.chmod(0o644)
+        self.assertNotEqual(check_clean(), 0)
+        marker.chmod(0o600)
+        self.assertEqual(check_clean(), 0)
+        for path in [guest / ".ssh", guest / ".codex", guest / ".azure", guest / ".supabase",
+                     guest / ".netrc", ts / "tailscaled.state"]:
             path.parent.mkdir(exist_ok=True)
             with self.subTest(path=path.name):
                 path.touch()
@@ -661,6 +1043,7 @@ esac
         bin_dir = guest_ts / "bin"
         bin_dir.mkdir()
         (guest_ts / ".clean-base").write_text("clean\n", encoding="utf-8")
+        (guest_ts / ".clean-base").chmod(0o600)
         for tool, body in [
             ("codex", "#!/bin/sh\necho codex 1.0\n"),
             ("tailscale", "#!/bin/sh\nexit 1\n"),

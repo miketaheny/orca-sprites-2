@@ -349,3 +349,52 @@ test("quiet chat and approval wait count even without live PTY", () => {
     "3 possible agents including approvals · 0 terminals",
   );
 });
+
+test("onboarding refuses a remote or ambiguous workspace", async () => {
+  const row = { id: "ws", name: "Example", kind: "worktree" as const,
+    path: "/example", branch: "main", hostId: "local" };
+  for (const workspaces of [[{ ...row, hostId: "ssh:example" }], [row, row]]) {
+    const host = mockHost({ results: {
+      "workspace.readContext": { workspaceId: "ws", displayName: "Example", branch: "main", terminals: [] },
+      "workspace.list": { workspaces, truncated: false },
+      "statusBar.update": { ok: true },
+    } });
+    const w = await mountWorker({ default: worker.createActivate(async () => sample) }, { host });
+    await assert.rejects(() => w.request("inspect", { action: "onboard" }), /verified local/);
+    await w.deactivate();
+  }
+});
+
+test("linked project stays local until verified and repeats without provisioning", async () => {
+  const calls: string[] = [];
+  const host = mockHost({ requests: { inspect: (input) => {
+    calls.push(input.action);
+    if (input.action === "verify") assert.equal(input.revision, "first");
+    return { ...sample, existing: true, state: input.action === "verify" ? "Source ready" : "Linked" };
+  } } });
+  const view = await mount(panel, { host });
+  assert.deepEqual(calls, ["local"]);
+  await view.press({ text: "Verify existing project" });
+  assert.ok(view.find({ text: "Source ready" }));
+  await view.press({ text: "Verify again" });
+  assert.deepEqual(calls, ["local", "verify", "verify"]);
+  assert.deepEqual(view.errors, []);
+  await view.unmount();
+});
+
+test("clean install explains pairing without a paid request", async () => {
+  const calls: string[] = [];
+  const view = await mount(panel, { host: mockHost({requests:{
+    inspect: (req) => {
+      calls.push(req.action);
+      return {title: "Set up Moonpool", state: "Setup needed", revision: "",
+        rows: [], options: [], hints: ["Pair a controller before reserving a workspace."], at: 0};
+    },
+  }}) });
+  assert.ok(view.find({text: "python3 -IB onboarding.py controller"}));
+  assert.ok(view.find({text: "python3 -IB onboarding.py headscale"}));
+  await view.press({text:"Start project onboarding"});
+  assert.deepEqual(calls, ["local","onboard"]);
+  assert.deepEqual(view.errors, []);
+  await view.unmount();
+});

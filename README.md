@@ -1,49 +1,27 @@
-# Sprites 2 for Orca
+<img src="assets/Moonpool-logo.png" alt="An orca swims below a full moon as two sprites fly up and a third lands on the moon" width="112">
 
-Control an existing private Fly Sprite or fork a reviewed base from the focused workspace. Source preview for macOS and Linux. A limited live runner pilot passed. UI and overnight acceptance remain open. [Decisions](docs/decisions.md) · [Verification and listing gates](docs/acceptance.md)
+# Moonpool for Orca
 
-## Trust and setup
+Plan a GitHub project on a private Fly Sprite from your Mac. Review the workspace, commit, base and destination before you approve any guest work.
 
-Orca 1.4.310+, Python 3.9+, Git 2.31+, curl, and a signed-in Fly CLI 0.5.34+ are required on the host. Use a trusted, patched binary. No legacy Sprite client. The **trusted-worker** runs Node and Python with your local account permissions. It reads local process arguments to infer clients, stores private state, runs Fly with your saved login and can read a selected local Git repository. Orca grants **workspace:read** for context, terminal inventory and focus changes and **agent:read** for possible activity. No installation or approval is automatic.
+[**Make your first plan**](docs/first-plan.md) · [Full guide](docs/user-guide.md) · [Bot workflow](workflows/moonpool/SKILL.md)
 
-1. Review this repository and run `bash test.sh`. Install from a reviewed local folder or Git repository in Orca's plugin settings (or `orca plugin install <source>`), and inspect permissions before approving. Update with `orca plugin update sprites-two` and uninstall with `orca plugin uninstall sprites-two` (host config and journal under `~/.config/sprites-two` are kept unless you remove them yourself). Use **Sprites 2 · Show workspace ID for linking** in a dedicated controller workspace. Keep this value private.
-2. Create `~/.config/sprites-two` (mode 700) and its `config.json` (600). Set `fly` to an absolute executable path to pin a build. Omit it to check `fly` and `flyctl` in `/usr/bin`, `/bin`, `/usr/local/bin` and `/opt/homebrew/bin`. If Fly CLI is installed at `~/.fly/bin/flyctl`, pin its absolute path in `"fly"` (for example `"/Users/<you>/.fly/bin/flyctl"` or `"/home/<you>/.fly/bin/flyctl"`), because user-home bin directories are not scanned automatically. Use your organization slug, workspace ID, name and immutable ID from Fly. Never put credentials here.
+![Moonpool for Orca. Give each bot job its own connection to a Fly Sprite. Sprites leap from the waves beside an orca and land on the moon.](assets/Moonpool-cover.png)
 
-```json
-{
-  "projects": [{
-    "workspace": "workspace-example",
-    "org": "example",
-    "name": "garden",
-    "id": "sprite-example",
-    "aliases": ["garden-dev"]
-  }]
-}
-```
+Install from the public repository with `orca plugin install miketaheny/orca-sprites-2@v0.5.0`. Review the trusted worker prompt before accepting. Keep a separate matching checkout for the Mac setup commands.
 
-3. For existing Sprites verify generation, private access and guest identity independently. Prepare a trusted Git checkout at `~/project` and a private `~/.sprites-two/id` file containing the immutable Sprite ID on that guest. For agent jobs install Codex there and authorize it separately with scoped project access. Never clone a credential store. Keep automatic reconnect off in any separate SSH client.
-4. Open **Sprites 2**. **Local jobs** rereads the host journal. **Refresh Fly** requests metadata and trailing 24-hour CPU usage without a shell. The status bar follows workspace focus (even when the panel is closed) and shows the last observed state and count of open (`running` or `unknown`) operations; the **Sprites 2** panel displays the relative timestamp of the last Fly read. Optional project number `cpuUsdPerSecond` enables an estimate using your own rate. Memory, disk, network and model charges are excluded. Name reuse can distort usage. Verify with billing.
+**Start without spending.** The release ships with no paired bot, approved base, trusted verifier or model credentials. The default planner shows the selected template and stops before source access when proof is missing. Use the [planning-only workflow](docs/planning-only.md) for a non-executable estimate or [link an existing Sprite](docs/user-guide.md#link-an-existing-project). [Headscale OAuth](docs/headscale-device.md) is optional and separate from hosted Tailscale.
 
-Choose a job and confirm. Review uses read-only Codex. Build pre-checks `TASK.md` in `~/project` and uses workspace-write Codex. Both send context to the configured model. Review the guest's settings and repository instructions first. Each record card displays the full 32-character job ID so you can inspect `~/.sprites-two/<job-id>/report.md` on the guest. Check files and tests there before relying on success. A checkpoint captures sensitive disk state. Coordinate with all users before creating one.
+1. Open the reviewed checkout and check the trusted worker permissions.
+2. Pair one private Orca item with your owner comment. Choose a GitHub.com repository and an audited Sprites 2 checkpoint.
+3. In a local workspace choose **Start project onboarding**, ask for a source-only plan and stop there.
 
-## New projects
+The first plan reads GitHub metadata and private item history. It starts no guest. Bot and API usage may still cost money. Later approved operations can incur disk, compute, network and model charges. The operation limit cannot enforce a dollar ceiling.
 
-Instead of `name` and `id` on a project entry, set `"destination":"garden"` and add the following `base` object. Use a unique destination name and separate workspace per project; independent workspaces may share the same clean base.
+Moonpool records jobs locally and releases its own Fly exec connection. Other clients, services and traffic may keep the guest awake. There is no idle kill. Tailscale and private HTTPS are optional per project.
 
-```json
-{"base":{"name":"clean-tools","id":"sprite-base","checkpoint":"v3","marker":"tools-v3","approvedClean":true}}
-```
+## Before you install
 
-First audit a durable, private base with idle enabled, no services, custom init, labels, secret environment, client data, credentials or machine identities. Review policies and grants. Install Git, Codex and `ssh-keygen`. Place the chosen marker in `~/.clean-base` before taking the approved checkpoint. Pin the current checkpoint. Select **Fork clean base** and confirm charges. The plugin checks metadata, then checks tools and clean-base paths on the child before creating a fresh private Ed25519 key and initializing the project: `.ssh`, `.codex`, `.git-credentials`, `.fly`, `.config/gh`, `.sprites-two`, and `/var/lib/tailscale/tailscaled.state` (rejecting both existing paths and dangling symlinks, and failing closed if `/var/lib/tailscale` exists but is unreadable or not traversable). The journal links the workspace to the child ID and keeps the fork record visible in the child's history. Keep the base mapping and journal together. No automatic remote workspace, login, public listener or disk deletion.
+Use a trusted Mac with Orca 1.4.310+, Python 3.9+, Git 2.31+, curl, GitHub CLI and Fly CLI 0.5.34+ with Sprites 2. Guest work assumes a trusted Linux Sprite. The worker runs under your account and reads workspace and agent context, local process arguments and private state. Protect the source and controller from untrusted writers. Installation alone grants no bot access.
 
-Optional `"tailscale":true` requires a clean guest with `tailscale` installed, a running `tailscaled`, and root or configured `tailscale --operator` write access for the guest user. Tailscale readiness and hostname/route setup (`tailscale set --hostname=<name> --accept-routes=false`) are checked before mutating `.sprites-two/id`, `.sprites-two/identity`, or `project/`. Enroll privately and verify ACLs separately. No auth keys, pairing URLs or inherited state. A failed setup needs manual reconciliation.
-
-## Selected Git transfer
-
-Use a trusted local repository with a reviewed linear SHA-1 range (up to 16 MiB bundled). Inspect `git log -p BASE..HEAD`, including deleted secrets and binary objects. Set project field `bundle` to an object with `repo` (absolute directory), `base` (full common commit hash already on guest) and `tip` (full HEAD hash, distinct from `base`). A new empty fork needs an independently seeded baseline. Confirm **Send Git range**. The verified bundle includes committed unpushed changes. Untracked files and edits stay local. Import fails cleanly without wedging if `refs/sprites/<tip>` already exists; otherwise it creates `refs/sprites/<tip>` for inspection without checkout. No remote login is forwarded.
-
-## Recovery and migration
-
-Refreshing or reopening the panel never submits work. A quiet supervisor remains running. If observation is lost, **Recover** explicitly wakes the same target to check its existing result. Missing or uncertain evidence blocks new launches. Inspect Fly sessions, checkpoint inventory, destination identity, guest markers and private `op-*.json` records before intervening. Never replay an ambiguous fork or transfer. After independently establishing final disposition and confirming no supervisor remains, back up the journal and reconcile the affected record offline under exclusive access. Preserve child IDs. Never edit a running record or erase the journal to retry.
-
-Migrate from prototypes by inventorying outstanding jobs and aliases first. Leave existing sessions alone. Use a fresh configuration, verify each identity and wait for outstanding work to finish before switching controllers. There is no automatic import or uninstall.
+**0.5.0** · Existing plugin ID `sprites-two` · MIT. [Return to a reviewed project](docs/user-guide.md#return-to-a-reviewed-project). [Upgrade safely](docs/user-guide.md#upgrade-disable-or-roll-back) before replacing an existing installation. See [existing guests](docs/user-guide.md#link-an-existing-project), [registration](docs/user-guide.md#give-one-bot-access), [private networking](docs/user-guide.md#private-previews-with-tailscale), [recovery](docs/user-guide.md#quiet-work-and-recovery) and [support](docs/user-guide.md#troubleshooting).

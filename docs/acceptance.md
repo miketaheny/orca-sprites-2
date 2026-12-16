@@ -1,20 +1,8 @@
 # Verification and release gates
 
-## Offline evidence
+## Offline candidate checks
 
-Run `bash test.sh` from a trusted checkout. Requires Orca CLI, Node, npm and Python. The script regenerates ignored types, validates and inspects the manifest, renders the panel, runs Orca tests and typechecks via TypeScript 5.9.3. npm may fetch the compiler. No guest is contacted.
-
-On macOS with Orca 1.4.310+ and Python 3.9+, 21 Python tests (`test.py`) and 11 Orca panel/worker tests (`src/panel.test.tsx`) pass with zero `orca plugin check` issues or warnings, and GitHub Actions CI runs offline Python tests and TypeScript typechecking on both `macos-latest` and `ubuntu-latest`. Tests use synthetic Fly data, real detached processes and local Git. They cover a duplicate race, stale confirmation, simulated long silence, observer loss and result recovery, identity mismatch, macOS/Linux client parsing (including long-path truncation) and owned-PID exclusion, preview metadata, empty/partial usage, overlap, approval waits, pre-flight vs post-submission failures, `SIGTERM` supervisor cleanup, output filtering, shared clean-base isolation, fork linkage, and Git bundle transfer guards. A historical start timestamp simulates elapsed time. No overnight run occurred. CLI help and source checked with Fly 0.5.35 and the public 2026-12-01 API schema. Linux and minimum-version compatibility need live verification.
-
-## Live pilot · partial acceptance
-
-On macOS, the installed 0.2.0 worker at commit `4a848ba` remained enabled. Orca restricts CLI panel requests to development plugins. A temporary harness used the exact Python runner from that commit with private configuration, a dedicated journal and Fly 0.5.35. The pilot used authenticated access and disconnected shared hosts. No UI button, model, interactive approval or production data was involved.
-
-- A shell function stood in for Codex inside the guest command. It slept silently for 1,860 seconds and required a synthetic approval marker written during the wait. The launching process exited. The same non-TTY Fly session was active after 1,816 seconds. The journal recorded success after 1,861 seconds.
-- A concurrent Git check succeeded in under one second. For another check, the harness dropped the observer after guest completion but before its final journal write. The runner reported unknown, rejected a duplicate and recovered the original result by ID. All three result files and the elapsed-time marker survived automatic suspension and wake.
-- Control-plane sampling showed running at 17.8 seconds after the long job and suspended by 42.8 seconds. One intervening metadata read timed out. A separate loopback HTTP listener answered one guest-local request. After the client closed, the target was running at 28.9 seconds and suspended by 34.3 seconds. The socket was still listening after wake. The authenticated native endpoint had no configured process or observed listening socket, so native preview traffic remains unverified.
-- After removing the isolated fixtures, the target was running at 28.2 seconds and suspended by 33.7 seconds with no active sessions on recheck. No forced stop or shared disconnect was used. Fly revised the reading from 18.56 to 18.66 CPU seconds for the 34-minute 15-second observation window, marked partial. Billing reconciliation remains open.
-- The installed runner warned on repeated running observations but missed the long-path Fly client. The source correction detected that client during the same test and warned after 15 minutes. It has only been tested from source.
+Run the offline Python suite with `python3 -B test.py`, Orca plugin types, validate, inspect, check and test, then TypeScript 5.9.3 with both generated and CI declarations. Use a clean temporary HOME, local tools and simulated integrations. Recheck the unpacked allowlist, image dimensions, checksums and first-plan workflow separately. Offline checks do not establish live compatibility.
 
 ## Remaining live gates
 
@@ -31,4 +19,29 @@ Use an isolated authorized organization, spending limits, synthetic data, separa
 | Transfer and optional private networking | Only selected range imported, no credential forwarding, private ACL and unique device verified |
 | Compare usage to Fly | Units, period, partial data and configured CPU estimate distinguishable from invoice |
 
-Before listing, resolve failures, review permissions and privacy, repeat tests from packaged source and confirm the intended GitHub owner and approved version. With separate publication authorization tag that exact commit as v followed by the manifest version, push the tag, add the orca-plugin repository topic and inspect the directory listing at onorca.dev/plugins under the repository owner and name. No listing has been requested by this code.
+Before listing, resolve failures, review permissions and privacy, repeat tests from packaged source and confirm the intended GitHub owner and approved version. With separate publication authorization tag that exact commit as v followed by the manifest version, push the tag, add the orca-plugin repository topic and inspect the directory listing at orca.dev/plugins under the repository owner and name. No listing has been requested by this code.
+
+## Moonpool · remaining checks
+
+Repeat offline checks for the exact published revision.
+
+- After approval run the repository suite including the new offline MCP cases. Exercise bad framing, notifications, missing grants, wrong profiles, permission errors, ticket collisions, malformed tasks and repeated recovery. Inspect synthetic secrets in arguments, replies, logs, journal and error paths.
+- Verify installation, per-bot visibility, skill selection and removal on supported hosts. Check Python isolation, home, tool approvals and login discovery. Compare panel and bot identity, revisions, records, client warnings and history beyond eight completed jobs.
+- With explicit cost approval use a disposable private guest. Verify stdin integrity, Codex sandbox and report handling, Fly exit propagation for every marker, transport failures before and after submission, observer loss, unknown recovery and crash boundaries. Verify no duplicate exec or accidental target switch.
+- Exercise overnight silence, approval waits, parallel readers, blocked writers, unrelated tunnels, foreground previews and detached services. Verify no guest activity on idle reads, and observe actual suspension after the last eligible job. Reconcile billing and checkpoint failures before rollout.
+
+### Private networking · deferred
+
+- Check fixture coverage for wrong targets, linked children, clean-base refusal, cloned state, legacy system state, stale sockets, node changes, mixed CLI versions, auth URL filtering, output suppression and browser cancellation.
+- With separate permission verify a disposable userspace device on persistent storage, Mac sign-in, admin approval, resume and device ID reuse after sleep. Confirm no guest call on local progress. Inspect credential boundaries and verify the guest's actual sandbox before permitting agent jobs.
+- Confirm shields stay enabled until explicit approval, policy denies unauthorized viewers and Serve cannot replace unrelated configurations. Exercise wildcard and IPv6 rejection, DNS mismatch, occupied mappings, interruption, exact stop, shielding and disconnect. Check certificate behavior, phone reachability, daemon lifetime, billing and actual idle state.
+
+### Guided setup · deferred
+
+Beyond simulated first run, cover linked and unresolved forks, profile conflicts, file ownership and permissions, duplicate keys, concurrent configuration edits, preserved unrelated policies, cancelled prompts and resume at every stage. Confirm local selection, status and grants make no Fly calls. Verify one-ticket behavior with used, unused and disabled tickets and dormant recovery. Check that the panel shows the launch instructions without requiring a link and that paid actions still require individual approvals.
+
+### Agency controller · live checks deferred
+
+- Verify local reservation before linking, focus changes, workspace conflicts and the absence of Fly requests on first look. Check exact Orca item and bot tool JSON against the intended build. Cover forged, missing, expired, cross-item, duplicated and reordered questions and answers, replay after restart, changed task, changed HEAD and simultaneous apply calls.
+- Verify allowlisted private GitHub reads, credential isolation, pack size and shallow checkout, inconsistent or unavailable checkpoint history, missing fork origin, failed copy, hook consent, unsupported locks, Vite binding and detached lifetime. Exercise loss of observation at every journal boundary and confirm no duplicate fork, install, service or tool registration.
+- Verify owner-only device handoff, alternate target bots, approval renewal and retirement. Reconcile actual Fly billing and idle behavior separately. No live controller, registration, GitHub, Fly, guest, MCP or UI acceptance has been performed for this change.

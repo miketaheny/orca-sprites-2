@@ -135,6 +135,7 @@ declare module "orca/worker" {
   };
 
   export type WorkerHostMethods = {
+    "workspace.list": { params: undefined; result: { workspaces: { id: string; hostId: string | null; path: string }[]; truncated: boolean } };
     "workspace.readContext": { params: undefined; result: WorkspaceContext | null };
     "agents.list": {
       params: { workspaceId?: string } | undefined;

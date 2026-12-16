@@ -1,9 +1,11 @@
 {
   "manifestVersion": 2,
   "id": "sprites-two",
-  "name": "Sprites 2",
-  "version": "0.2.0",
-  "description": "Run independent Fly Sprites jobs and inspect project sleep blockers.",
+  "name": "Moonpool · Sprites 2 for Orca",
+  "publisher": "miketaheny",
+  "version": "0.5.0",
+  "description": "Moonpool for Orca · Run dedicated Fly Sprites 2 jobs and inspect sleep blockers.",
+  "cover": { "path": "assets/Moonpool-cover.png", "alt": "Moonpool for Orca. Give each bot job its own connection to a Fly Sprite. Sprites leap from the waves beside an orca and land on the moon." },
   "license": "MIT",
   "author": {
     "name": "Mike Taheny",
@@ -19,14 +21,14 @@
   "contributes": {
     "events": [{ "on": "workspace.changed" }],
     "commands": [
-      { "id": "local", "title": "Sprites 2 · Inspect local jobs" },
-      { "id": "observe", "title": "Sprites 2 · Refresh Fly state and usage" },
-      { "id": "identity", "title": "Sprites 2 · Show workspace ID for linking" }
+      { "id": "local", "title": "Moonpool · Inspect local jobs" },
+      { "id": "observe", "title": "Moonpool · Refresh Fly state and usage" },
+      { "id": "identity", "title": "Moonpool · Show workspace ID for linking" }
     ],
     "statusBarItems": [
       {
         "id": "state",
-        "text": "Sprites · unknown",
+        "text": "Moonpool · unknown",
         "icon": "cloud",
         "command": "local"
       }
@@ -34,7 +36,7 @@
     "panels": [
       {
         "id": "projects",
-        "title": "Sprites 2",
+        "title": "Moonpool",
         "icon": "cloud",
         "entry": "src/panel.tsx",
         "ui": "components"

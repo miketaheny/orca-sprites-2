@@ -179,9 +179,57 @@ export default function Panel() {
   const s = read(data);
   const choice = read(pending);
   const isBusy = read(busy);
+  if (s?.existing) {
+    const ready = s.state === "Source ready";
+    return (
+      <Stack gap="md">
+        <Text muted>Moonpool · Existing project</Text>
+        <Heading>{s.title}</Heading>
+        <Card>
+          <Stack gap="sm">
+            <Badge tone={ready ? "success" : "neutral"}>{s.state}</Badge>
+            {s.hints.map((hint, i) => <Text key={String(i)}>{hint}</Text>)}
+            {ready && <Text>Verified <RelativeTime at={s.at} /></Text>}
+            {s.revision && !ready && (
+              <Text>Check the signed tools and Git revision on your linked Sprite. This may briefly wake it and incur charges. No fork, upload or reset.</Text>
+            )}
+            {isBusy ? <Spinner label="Checking project…" /> : (
+              <Button tone="accent" onPress={() => void refresh(s.revision ? "verify" : "local")}>
+                {ready ? "Verify again" : s.revision ? "Verify existing project" : "Reload local record"}
+              </Button>
+            )}
+          </Stack>
+        </Card>
+        <Text muted>Opening this panel stays local. The Sprite can sleep after verification.</Text>
+      </Stack>
+    );
+  }
   return (
     <Stack gap="md">
-      <Heading>{s?.title ?? "Sprites 2"}</Heading>
+      <Heading>{s?.title ?? "Moonpool"}</Heading>
+      <Card>
+        <Stack gap="xs">
+          <Text>1 · Pair a private approval item from your reviewed Moonpool folder on the Mac.</Text>
+          <Code>python3 -IB onboarding.py controller</Code>
+          <Text muted>2 · Choose a local workspace. Check the slot before asking your bot for a plan.</Text>
+          <Button disabled={isBusy} onPress={() => void refresh("onboard")}>
+            Start project onboarding
+          </Button>
+          <Text muted>
+            Reserve this focused local workspace for a private plan. No Fly
+            charges or project code. Use the displayed slot with your paired bot.
+          </Text>
+          <Text weight="semibold">Owner setup · Mac</Text>
+          <Text>
+            In a private terminal, open the reviewed Moonpool source folder
+            and run this command to select a linked project, grant one bot
+            job or set up Tailscale and a private preview.
+          </Text>
+          <Code>python3 -IB onboarding.py</Code>
+          <Text muted>Custom Headscale? Use the signed device workflow instead of hosted sign-in.</Text>
+          <Code>python3 -IB onboarding.py headscale</Code>
+        </Stack>
+      </Card>
       <Row wrap align="center">
         <Button disabled={isBusy} onPress={() => void refresh("local")}>
           Local jobs
@@ -234,6 +282,7 @@ export default function Panel() {
                     Ended <RelativeTime at={r.ended} />
                   </Text>
                 ) : null}
+                {r.claim ? <Text>Guest claim · {r.claim} (unverified)</Text> : null}
                 {r.checkpoint ? (
                   <Text>Checkpoint · {r.checkpoint}</Text>
                 ) : null}
