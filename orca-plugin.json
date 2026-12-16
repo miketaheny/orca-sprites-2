@@ -4,6 +4,13 @@
   "name": "Sprites 2",
   "version": "0.2.0",
   "description": "Run independent Fly Sprites jobs and inspect project sleep blockers.",
+  "license": "MIT",
+  "author": {
+    "name": "Mike Taheny",
+    "url": "https://github.com/miketaheny"
+  },
+  "repository": "https://github.com/miketaheny/orca-sprites-2",
+  "homepage": "https://github.com/miketaheny/orca-sprites-2#readme",
   "engines": { "orca": ">=1.4.310" },
   "execution": "trusted-worker",
   "pluginApi": 1,
