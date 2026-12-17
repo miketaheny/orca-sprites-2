@@ -1,27 +1,28 @@
-<img src="assets/Moonpool-logo.png" alt="An orca swims below a full moon as two sprites fly up and a third lands on the moon" width="112">
+# Moonpool · Sprites 2 for Orca
 
-# Moonpool for Orca
+Open Moonpool on your local Orca host. Choose a path, enter your Fly organization slug and a new Sprite name, then submit once. Fly may charge for the new Sprite.
 
-Plan a GitHub project on a private Fly Sprite from your Mac. Review the workspace, commit, base and destination before you approve any guest work.
+- **Create a Sprite** uses Fly defaults. Optionally supply an image with an explicit non-latest tag or SHA-256 digest. Use an image Fly can pull without extra credentials.
+- **Fork an existing Sprite** takes a source name in the same organization. Enter an existing checkpoint ID, or choose **Current state** to add a new checkpoint to the source first. That checkpoint can remain if the fork fails. Files, services and settings may carry sensitive state. Use a source Fly supports for forks.
 
-[**Make your first plan**](docs/first-plan.md) · [Full guide](docs/user-guide.md) · [Bot workflow](workflows/moonpool/SKILL.md)
+Moonpool checks automatic idle shutdown on the new Sprite and enables it if disabled. All further setup, connections, agent work and lifecycle management are yours. Opening the panel makes no Fly requests.
 
-![Moonpool for Orca. Give each bot job its own connection to a Fly Sprite. Sprites leap from the waves beside an orca and land on the moon.](assets/Moonpool-cover.png)
+## Requirements
 
-Install from the public repository with `orca plugin install miketaheny/orca-sprites-2@v0.5.0`. Review the trusted worker prompt before accepting. Keep a separate matching checkout for the Mac setup commands.
+Use Orca with trusted workers and a signed-in Fly CLI supporting Sprites 2 (CLI contract checked against 0.5.35). The worker runs under your local account and invokes `fly` in a separate directory. It searches Homebrew, standard Unix paths and `~/.fly/bin`. It uses the Fly login and honors `FLY_CONFIG_DIR`. It ignores environment tokens and workspace defaults.
 
-**Start without spending.** The release ships with no paired bot, approved base, trusted verifier or model credentials. The default planner shows the selected template and stops before source access when proof is missing. Use the [planning-only workflow](docs/planning-only.md) for a non-executable estimate or [link an existing Sprite](docs/user-guide.md#link-an-existing-project). [Headscale OAuth](docs/headscale-device.md) is optional and separate from hosted Tailscale.
+## Sleep and connections
 
-1. Open the reviewed checkout and check the trusted worker permissions.
-2. Pair one private Orca item with your owner comment. Choose a GitHub.com repository and an audited Sprites 2 checkpoint.
-3. In a local workspace choose **Start project onboarding**, ask for a source-only plan and stop there.
+Fly decides when to suspend. Auto-idle verification confirms a setting only. An open Moonpool panel adds no session. Moonpool never tests a port, starts a proxy or forces suspension. A listener alone says little about real traffic. A silent agent may still be working or waiting for input.
 
-The first plan reads GitHub metadata and private item history. It starts no guest. Bot and API usage may still cost money. Later approved operations can incur disk, compute, network and model charges. The operation limit cannot enforce a dollar ceiling.
+Prefer short-lived, on-demand links. Orca SSH can send keepalives. Disable reconnect on launch for a saved target and explicitly disconnect the active link when safe. Check every agent and client first, including parallel work and pending prompts. If unsure, leave it connected. Closing a tab or changing reconnect settings may leave a connection open. External links, traffic and services can prevent sleep. Moonpool cannot control those links or guarantee that external quiet work keeps running.
 
-Moonpool records jobs locally and releases its own Fly exec connection. Other clients, services and traffic may keep the guest awake. There is no idle kill. Tailscale and private HTTPS are optional per project.
+## Uncertain outcomes
 
-## Before you install
+Check Fly for the exact organization, destination, source checkpoints and child auto-idle before taking further action. A timeout or incomplete response may mean a write succeeded. Never blindly repeat a submission. Moonpool leaves an empty local directory at `~/.moonpool-reservations/<org>.<new-name>` after an uncertain write or interruption. Only after reconciling Fly and confirming no operation is outstanding, remove that exact empty directory with `rmdir` to release the reservation. No automatic rollback runs.
 
-Use a trusted Mac with Orca 1.4.310+, Python 3.9+, Git 2.31+, curl, GitHub CLI and Fly CLI 0.5.34+ with Sprites 2. Guest work assumes a trusted Linux Sprite. The worker runs under your account and reads workspace and agent context, local process arguments and private state. Protect the source and controller from untrusted writers. Installation alone grants no bot access.
+## Compatibility
 
-**0.5.0** · Existing plugin ID `sprites-two` · MIT. [Return to a reviewed project](docs/user-guide.md#return-to-a-reviewed-project). [Upgrade safely](docs/user-guide.md#upgrade-disable-or-roll-back) before replacing an existing installation. See [existing guests](docs/user-guide.md#link-an-existing-project), [registration](docs/user-guide.md#give-one-bot-access), [private networking](docs/user-guide.md#private-previews-with-tailscale), [recovery](docs/user-guide.md#quiet-work-and-recovery) and [support](docs/user-guide.md#troubleshooting).
+This redesign keeps the plugin identity. It leaves prior sign-ins, approvals, machines, links, job history and local data untouched. It does not import them, resume jobs or provide the former commands. Keep any needed earlier version and tooling separately. See [design decisions](docs/decisions.md).
+
+Run `./test.sh` with Node 22+, TypeScript 5.9.3 available to npx and the Orca CLI. The tests use synthetic Fly responses and local loopback sockets. No cloud account is needed.

@@ -4,6 +4,7 @@ declare module "node:child_process" {
     args: string[],
     options: {
       encoding: "utf8";
+      cwd: string;
       env: Record<string, string>;
       timeout?: number;
       maxBuffer?: number;
@@ -24,4 +25,11 @@ declare module "node:os" {
 }
 declare module "node:process" {
   export const env: Record<string, string | undefined>;
+}
+declare module "node:fs" {
+  export function mkdirSync(
+    path: string,
+    options: { recursive?: boolean; mode: number },
+  ): unknown;
+  export function rmdirSync(path: string): void;
 }
