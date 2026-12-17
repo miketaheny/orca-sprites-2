@@ -253,7 +253,7 @@ test("idle listener, active traffic and quiet concurrent sessions survive a pane
   ]);
 });
 
-test("directory artwork and accessible cover match the preview", () => {
+test("directory artwork and accessible cover match the README", () => {
   const { readFileSync, statSync } = require("node:fs");
   const { icon, cover } = require("./orca-plugin.json");
   assert.equal(icon, "assets/Moonpool-icon.webp");

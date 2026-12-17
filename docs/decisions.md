@@ -29,4 +29,4 @@ Create and Fork have equal weight. Neither is preselected. Choosing one reveals 
 
 ## High Tide artwork
 
-The manifest uses the transparent WebP icon and 16:10 cover. The panel retains its built-in cloud glyph. Keep the [tour and print materials](media/Listing-and-alt-text.md) together in the separate media archive so the install ZIP needs only the manifest, license, runtime sources and two WebPs. The [quick start](quick-start.md) follows the panel’s exact labels and order.
+The manifest uses the transparent WebP icon and 16:10 cover. The panel retains its built-in cloud glyph. Keep the [tour and print materials](media/Listing-and-alt-text.md) together in the separate media archive to keep the videos and PDF out of GitHub installs. The [quick start](quick-start.md) follows the panel’s exact labels and order.

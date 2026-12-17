@@ -1,6 +1,6 @@
-Moonpool · A 32-second illustrated preview
+Moonpool · A 32-second illustrated tour
 
-The film uses the original Moonpool instrumental, animated lettering and simplified controls. There is no spoken audio. The examples use fictional values. The scenes illustrate the proposed interface.
+The film uses the original Moonpool instrumental, animated lettering and simplified controls. There is no spoken audio. The examples use fictional values. The scenes illustrate the Create and Fork controls.
 
 00 s    Moonpool. Create or fork a Fly Sprite in Orca.
 04 s    Choose Create a Sprite and enter your Fly organization.

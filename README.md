@@ -2,7 +2,7 @@
 
 ![Moonpool. Create or fork a Fly Sprite in Orca. A navy orca rises from a blue wave beneath two sprites and a silver-gray moon.](assets/Moonpool-cover.webp)
 
-**0.6.0 preview** · [Quick start](docs/quick-start.md) · [Tour and captions](docs/media/Listing-and-alt-text.md) · [Printable overview](docs/media/Moonpool-quick-start.pdf)
+**0.6.0** · [Quick start](docs/quick-start.md) · [Tour and captions](docs/media/Listing-and-alt-text.md) · [Printable overview](https://github.com/miketaheny/orca-sprites-2/releases/download/v0.6.0/Moonpool-quick-start.pdf)
 
 Open Moonpool in a local Orca workspace. Choose your starting point to reveal the form. Opening the panel makes no Fly requests.
 
@@ -11,7 +11,7 @@ Open Moonpool in a local Orca workspace. Choose your starting point to reveal th
 | **Create a Sprite** | Leave **Image (optional)** blank or enter a tagged image or digest. | Fly creates a Sprite from its default image or yours. |
 | **Fork an existing Sprite** | Enter **Source Sprite** and choose **Existing checkpoint** or **Current state**. | Fly copies files, services and settings. Current state first adds a source checkpoint that may remain if the fork fails. |
 
-Both actions need a signed-in Fly CLI, a **Fly organization** slug and a unique **New Sprite name**. Review sensitive source data before forking. **Fly may charge for the new Sprite.** Submit once. Moonpool verifies the new Sprite’s identity, checks auto-idle and enables it on that Sprite if needed. Connections and further setup are yours.
+Both actions need a signed-in Fly CLI, a **Fly organization** slug and a unique **New Sprite name**. A fork can copy credentials. Review sensitive source data before forking. **Fly may charge for the new Sprite.** Submit once. Moonpool verifies the new Sprite’s identity, checks auto-idle and enables it on that Sprite if needed. Connections and further setup are yours.
 
 ## Requirements
 
@@ -29,6 +29,6 @@ Check Fly for the exact organization, destination, source checkpoints and child 
 
 ## Compatibility
 
-This redesign keeps the plugin identity. It leaves prior sign-ins, approvals, machines, links, job history and local data untouched. It does not import them, resume jobs or provide the former commands. Keep any needed earlier version and tooling separately. See [design decisions](docs/decisions.md).
+This redesign keeps the plugin identity. It leaves prior sign-ins, approvals, machines, links, job history and local data untouched. It does not import them, resume jobs or provide the former commands. Keep any needed earlier version and tooling separately. Offline tests cover the redesign. Live fork and suspension behavior remain unverified. See [design decisions](docs/decisions.md).
 
 Run `./test.sh` with Node 22+, TypeScript 5.9.3 available to npx and the Orca CLI. The tests use synthetic Fly responses and local loopback sockets. No cloud account is needed.
