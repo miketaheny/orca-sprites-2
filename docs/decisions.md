@@ -22,3 +22,11 @@ Offline tests verify command boundaries and non-interference with open local soc
 ## Cancellation
 
 Each CLI command has its own POSIX process group. A panel abort, worker shutdown or operation deadline cancels only the outstanding local group, including any metadata helper. The worker waits for process closure and removes temporary files. Cancelling a CLI process cannot recall an accepted Fly write. The reservation remains if any write may have started. An abrupt host crash bypasses normal cleanup.
+
+## Two starting points, one result
+
+Create and Fork have equal weight. Neither is preselected. Choosing one reveals its fields and leaves submission to a separate button. Existing checkpoint requires an explicit ID. Current state names both writes in the button label because the source checkpoint can outlive a failed fork. Both paths verify auto-idle only on the child. Silence from an agent cannot establish that its work or traffic has finished.
+
+## High Tide artwork
+
+The manifest uses the transparent WebP icon and 16:10 cover. The panel retains its built-in cloud glyph. Keep the [tour and print materials](media/Listing-and-alt-text.md) together in the separate media archive so the install ZIP needs only the manifest, license, runtime sources and two WebPs. The [quick start](quick-start.md) follows the panel’s exact labels and order.

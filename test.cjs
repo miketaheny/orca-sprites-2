@@ -252,3 +252,15 @@ test("idle listener, active traffic and quiet concurrent sessions survive a pane
     ["fork", "arbitrary", "--checkpoint", "v13", "--name", "child"],
   ]);
 });
+
+test("directory artwork and accessible cover match the preview", () => {
+  const { readFileSync, statSync } = require("node:fs");
+  const { icon, cover } = require("./orca-plugin.json");
+  assert.equal(icon, "assets/Moonpool-icon.webp");
+  assert.equal(cover.path, "assets/Moonpool-cover.webp");
+  assert.ok(statSync(icon).size <= 256 * 1024);
+  assert.ok(statSync(cover.path).size <= 1024 * 1024);
+  assert.match(cover.alt, /Create or fork a Fly Sprite in Orca/);
+  const readme = readFileSync("README.md", "utf8");
+  assert.ok(readme.includes(`![${cover.alt}](${cover.path})`));
+});

@@ -1,0 +1,53 @@
+1
+00:00:00,000 --> 00:00:04,000
+Moonpool. Create or fork a Fly
+Sprite in Orca.
+
+2
+00:00:04,000 --> 00:00:07,000
+Choose Create a Sprite and enter your
+Fly organization.
+
+3
+00:00:07,000 --> 00:00:10,000
+Use the default image or choose one.
+Name your Sprite.
+
+4
+00:00:10,000 --> 00:00:13,000
+To fork, choose a source Sprite and a
+saved checkpoint.
+
+5
+00:00:13,000 --> 00:00:16,000
+Current state creates a new checkpoint
+on the source first.
+
+6
+00:00:16,000 --> 00:00:18,500
+Review copied files, services and
+saved logins.
+
+7
+00:00:18,500 --> 00:00:21,000
+Fly may charge for a new Sprite.
+Confirm once.
+
+8
+00:00:21,000 --> 00:00:25,000
+Moonpool checks auto-idle on the new
+Sprite and enables it if needed.
+
+9
+00:00:25,000 --> 00:00:27,500
+Wait for agents and port
+traffic to finish.
+
+10
+00:00:27,500 --> 00:00:30,000
+Close unused forwards and disconnect
+SSH so Fly can suspend the Sprite.
+
+11
+00:00:30,000 --> 00:00:32,000
+Moonpool for Orca.

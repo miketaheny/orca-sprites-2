@@ -1,11 +1,17 @@
 # Moonpool · Sprites 2 for Orca
 
-Open Moonpool on your local Orca host. Choose a path, enter your Fly organization slug and a new Sprite name, then submit once. Fly may charge for the new Sprite.
+![Moonpool. Create or fork a Fly Sprite in Orca. A navy orca rises from a blue wave beneath two sprites and a silver-gray moon.](assets/Moonpool-cover.webp)
 
-- **Create a Sprite** uses Fly defaults. Optionally supply an image with an explicit non-latest tag or SHA-256 digest. Use an image Fly can pull without extra credentials.
-- **Fork an existing Sprite** takes a source name in the same organization. Enter an existing checkpoint ID, or choose **Current state** to add a new checkpoint to the source first. That checkpoint can remain if the fork fails. Files, services and settings may carry sensitive state. Use a source Fly supports for forks.
+**0.6.0 preview** · [Quick start](docs/quick-start.md) · [Tour and captions](docs/media/Listing-and-alt-text.md) · [Printable overview](docs/media/Moonpool-quick-start.pdf)
 
-Moonpool checks automatic idle shutdown on the new Sprite and enables it if disabled. All further setup, connections, agent work and lifecycle management are yours. Opening the panel makes no Fly requests.
+Open Moonpool in a local Orca workspace. Choose your starting point to reveal the form. Opening the panel makes no Fly requests.
+
+| Starting point | What you supply | What happens |
+| --- | --- | --- |
+| **Create a Sprite** | Leave **Image (optional)** blank or enter a tagged image or digest. | Fly creates a Sprite from its default image or yours. |
+| **Fork an existing Sprite** | Enter **Source Sprite** and choose **Existing checkpoint** or **Current state**. | Fly copies files, services and settings. Current state first adds a source checkpoint that may remain if the fork fails. |
+
+Both actions need a signed-in Fly CLI, a **Fly organization** slug and a unique **New Sprite name**. Review sensitive source data before forking. **Fly may charge for the new Sprite.** Submit once. Moonpool verifies the new Sprite’s identity, checks auto-idle and enables it on that Sprite if needed. Connections and further setup are yours.
 
 ## Requirements
 

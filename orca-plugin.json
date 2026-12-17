@@ -4,10 +4,10 @@
   "name": "Moonpool · Sprites 2 for Orca",
   "publisher": "miketaheny",
   "version": "0.6.0",
-  "description": "Create a Fly Sprite or fork an existing one and verify automatic idle shutdown.",
+  "description": "Create a Fly Sprite or fork one from a checkpoint in Orca. Moonpool checks auto-idle on the new Sprite.",
   "cover": {
-    "path": "assets/Moonpool-cover.png",
-    "alt": "Moonpool · an orca beneath the moon"
+    "path": "assets/Moonpool-cover.webp",
+    "alt": "Moonpool. Create or fork a Fly Sprite in Orca. A navy orca rises from a blue wave beneath two sprites and a silver-gray moon."
   },
   "license": "MIT",
   "author": {
@@ -33,5 +33,6 @@
         "ui": "components"
       }
     ]
-  }
+  },
+  "icon": "assets/Moonpool-icon.webp"
 }
