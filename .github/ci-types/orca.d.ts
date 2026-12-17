@@ -47,7 +47,10 @@ declare module "orca" {
     PluginRequests[K] extends { input: infer I } ? I : undefined;
   export type PluginRequestOutput<K extends keyof PluginRequests> =
     PluginRequests[K] extends { output: infer O } ? O : null;
-  export type PluginRequestOptions = { signal?: AbortSignal; timeoutMs?: number };
+  export type PluginRequestOptions = {
+    signal?: AbortSignal;
+    timeoutMs?: number;
+  };
 
   export const plugin: {
     request<K extends keyof PluginRequests>(
@@ -61,7 +64,9 @@ declare module "orca" {
     ): Disposable;
   };
 
-  export const Stack: OrcaComponent<WithChildren & { gap?: Gap; align?: Align }>;
+  export const Stack: OrcaComponent<
+    WithChildren & { gap?: Gap; align?: Align }
+  >;
   export const Row: OrcaComponent<
     WithChildren & {
       gap?: Gap;
@@ -80,6 +85,15 @@ declare module "orca" {
     }
   >;
   export const Heading: OrcaComponent<WithChildren & { level?: 1 | 2 | 3 }>;
+  export const Input: OrcaComponent<
+    Leaf & {
+      label: string;
+      placeholder?: string;
+      disabled?: boolean;
+      value?: string;
+      onChange?: (value: string) => void;
+    }
+  >;
   export const Button: OrcaComponent<
     WithChildren & {
       variant?: Variant;
@@ -98,7 +112,12 @@ declare module "orca" {
     Leaf & { label: string; labelHidden?: boolean }
   >;
   export const RelativeTime: OrcaComponent<
-    Leaf & { at: number; format?: "long" | "short" | "duration"; tone?: Tone; muted?: boolean }
+    Leaf & {
+      at: number;
+      format?: "long" | "short" | "duration";
+      tone?: Tone;
+      muted?: boolean;
+    }
   >;
   export const Fragment: unique symbol;
 }
@@ -106,8 +125,16 @@ declare module "orca" {
 declare module "orca/jsx-runtime" {
   import type { OrcaElement, OrcaNode } from "orca";
   export { Fragment } from "orca";
-  export function jsx(type: unknown, props: object, key?: string | number): OrcaElement;
-  export function jsxs(type: unknown, props: object, key?: string | number): OrcaElement;
+  export function jsx(
+    type: unknown,
+    props: object,
+    key?: string | number,
+  ): OrcaElement;
+  export function jsxs(
+    type: unknown,
+    props: object,
+    key?: string | number,
+  ): OrcaElement;
   export namespace JSX {
     type Element = OrcaElement;
     type ElementType = (props: never) => OrcaNode;
@@ -127,60 +154,17 @@ declare module "orca/worker" {
     Tone,
   } from "orca";
 
-  export type WorkspaceContext = {
-    workspaceId?: string;
-    branch: string;
-    displayName: string;
-    terminals: { id: string; title?: string }[];
-  };
-
-  export type WorkerHostMethods = {
-    "workspace.list": { params: undefined; result: { workspaces: { id: string; hostId: string | null; path: string }[]; truncated: boolean } };
-    "workspace.readContext": { params: undefined; result: WorkspaceContext | null };
-    "agents.list": {
-      params: { workspaceId?: string } | undefined;
-      result: { agents: { state: "working" | "blocked" | "waiting" | "done" }[] };
-    };
-    "statusBar.update": {
-      params: {
-        id: string;
-        text?: string;
-        icon?: string;
-        tone?: Tone;
-        tooltip?: string;
-        visible?: boolean;
-      };
-      result: { ok: true };
-    };
-  };
-
   export type WorkerPluginEvents = {
-    "workspace.changed": { context: WorkspaceContext | null };
+    "workspace.changed": { context: null };
   };
 
   export type OrcaWorkerApi = {
-    readonly commands: {
-      register(commandId: string, handler: (args: unknown) => unknown): Disposable;
-    };
-    readonly events: {
-      on<E extends keyof WorkerPluginEvents>(
-        event: E,
-        handler: (payload: WorkerPluginEvents[E]) => void | Promise<void>,
-      ): Disposable;
-    };
-    readonly host: {
-      call<M extends keyof WorkerHostMethods>(
-        method: M,
-        ...args: undefined extends WorkerHostMethods[M]["params"]
-          ? [params?: WorkerHostMethods[M]["params"]]
-          : [params: WorkerHostMethods[M]["params"]]
-      ): Promise<WorkerHostMethods[M]["result"]>;
-    };
     readonly panels: {
       handle<K extends keyof PluginRequests>(
         name: K,
         handler: (
           input: PluginRequestInput<K>,
+          context: { signal: AbortSignal },
         ) => PluginRequestOutput<K> | Promise<PluginRequestOutput<K>>,
       ): Disposable;
       post<K extends keyof PluginPanelEvents>(
@@ -243,6 +227,7 @@ declare module "orca/testing" {
     readonly errors: readonly unknown[];
     readonly warnings: readonly string[];
     find(query: TestQuery): TestElement | null;
+    type(target: TestElement | TestQuery, text: string): Promise<void>;
     press(target: TestElement | TestQuery): Promise<void>;
     post<K extends keyof PluginPanelEvents>(
       event: K,
@@ -283,8 +268,16 @@ declare module "orca/testing" {
   export function test(name: string, fn: () => unknown): Promise<void>;
   export const assert: {
     ok(value: unknown, message?: string): asserts value;
-    equal<T>(actual: unknown, expected: T, message?: string): asserts actual is T;
-    deepEqual<T>(actual: unknown, expected: T, message?: string): asserts actual is T;
+    equal<T>(
+      actual: unknown,
+      expected: T,
+      message?: string,
+    ): asserts actual is T;
+    deepEqual<T>(
+      actual: unknown,
+      expected: T,
+      message?: string,
+    ): asserts actual is T;
     rejects(
       promise: Promise<unknown> | (() => Promise<unknown>),
       expected?: RegExp | Error,

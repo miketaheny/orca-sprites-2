@@ -1,0 +1,21 @@
+Moonpool · A 32-second illustrated tour
+
+The film uses the original Moonpool instrumental, animated lettering and simplified controls. There is no spoken audio. The examples use fictional values. The scenes illustrate the Create and Fork controls.
+
+00 s    Moonpool. Create or fork a Fly Sprite in Orca.
+04 s    Choose Create a Sprite and enter your Fly organization.
+07 s    Use the default image or choose one. Name your Sprite.
+10 s    To fork, choose a source Sprite and a saved checkpoint.
+13 s    Current state creates a new checkpoint on the source first.
+16 s    Review copied files, services and saved logins.
+18.5 s    Fly may charge for a new Sprite. Confirm once.
+21 s    Moonpool checks auto-idle on the new Sprite and enables it if needed.
+25 s    Wait for agents and port traffic to finish.
+27.5 s    Close unused forwards and disconnect SSH so Fly can suspend the Sprite.
+30 s    Moonpool for Orca.
+
+Visual description
+
+An orca swims in a blue wave under two small sprites and a silver moon. A short orbit traces the logo. The first example shows the Create option, the example organization, a default image and the Sprite name tide-lab. The next shows Fork, a source named tide-base and the choice between a checkpoint and current state. The last screens explain what a fork copies, the possibility of charges, the new Sprite’s auto-idle setting and what to do with an open SSH connection. The film ends with the Moonpool logo and wordmark.
+
+The four-second logo clip shows the opening title by itself. The listing text and image descriptions are in Listing-and-alt-text.md.

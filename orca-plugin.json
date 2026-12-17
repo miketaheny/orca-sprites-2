@@ -3,9 +3,12 @@
   "id": "sprites-two",
   "name": "Moonpool · Sprites 2 for Orca",
   "publisher": "miketaheny",
-  "version": "0.5.0",
-  "description": "Moonpool for Orca · Run dedicated Fly Sprites 2 jobs and inspect sleep blockers.",
-  "cover": { "path": "assets/Moonpool-cover.png", "alt": "Moonpool for Orca. Give each bot job its own connection to a Fly Sprite. Sprites leap from the waves beside an orca and land on the moon." },
+  "version": "0.6.0",
+  "description": "Create a Fly Sprite or fork one from a checkpoint in Orca. Moonpool checks auto-idle on the new Sprite.",
+  "cover": {
+    "path": "assets/Moonpool-cover.webp",
+    "alt": "Moonpool. Create or fork a Fly Sprite in Orca. A navy orca rises from a blue wave beneath two sprites and a silver-gray moon."
+  },
   "license": "MIT",
   "author": {
     "name": "Mike Taheny",
@@ -13,26 +16,14 @@
   },
   "repository": "https://github.com/miketaheny/orca-sprites-2",
   "homepage": "https://github.com/miketaheny/orca-sprites-2#readme",
-  "engines": { "orca": ">=1.4.310" },
+  "engines": {
+    "orca": ">=1.4.310"
+  },
   "execution": "trusted-worker",
   "pluginApi": 1,
   "main": "src/worker.ts",
-  "capabilities": [{ "kind": "workspace:read" }, { "kind": "agent:read" }],
+  "capabilities": [],
   "contributes": {
-    "events": [{ "on": "workspace.changed" }],
-    "commands": [
-      { "id": "local", "title": "Moonpool · Inspect local jobs" },
-      { "id": "observe", "title": "Moonpool · Refresh Fly state and usage" },
-      { "id": "identity", "title": "Moonpool · Show workspace ID for linking" }
-    ],
-    "statusBarItems": [
-      {
-        "id": "state",
-        "text": "Moonpool · unknown",
-        "icon": "cloud",
-        "command": "local"
-      }
-    ],
     "panels": [
       {
         "id": "projects",
@@ -42,5 +33,6 @@
         "ui": "components"
       }
     ]
-  }
+  },
+  "icon": "assets/Moonpool-icon.webp"
 }
