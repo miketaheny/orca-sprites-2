@@ -58,33 +58,29 @@ function fixture(t, options = {}) {
         throw Error("Unexpected command");
     }
   }
-  t.mock.method(
-    require("node:child_process"),
-    "execFile",
-    (cmd, argv, opts, cb) => {
-      assert.equal(cmd, "fly");
-      assert.equal(opts.env.SPRITE_TOKEN, undefined);
-      assert.equal(opts.cwd, home + "/.moonpool-reservations");
-      assert.equal(argv[0], "sprites");
-      assert.deepEqual(argv.slice(-3), ["--org", org, "--json"]);
-      const args = argv.slice(1, -3);
-      calls.push(args);
-      const result = reply(args);
-      queueMicrotask(() =>
-        cb(
-          options.fail === args[0] ? Error("sensitive") : null,
-          JSON.stringify(result),
-        ),
-      );
-      return { stdin: null };
-    },
-  );
+  t.mock.method(require("node:child_process"), "spawn", (cmd, argv, opts) => {
+    assert.equal(cmd, "fly");
+    assert.equal(opts.env.SPRITE_TOKEN, undefined);
+    assert.equal(opts.cwd, home + "/.moonpool-reservations");
+    assert.equal(argv[0], "sprites");
+    assert.deepEqual(argv.slice(-3), ["--org", org, "--json"]);
+    const args = argv.slice(1, -3);
+    calls.push(args);
+    const result = reply(args);
+    const proc = new (require("node:events").EventEmitter)();
+    proc.stdout = new (require("node:stream").PassThrough)();
+    queueMicrotask(() => {
+      proc.stdout.end(JSON.stringify(result));
+      proc.emit("close", options.fail === args[0] ? 1 : 0);
+    });
+    return proc;
+  });
   let send;
   activate({
     panels: {
       handle: (key, fn) => {
         assert.equal(key, "provision");
-        send = fn;
+        send = (r) => fn(r, { signal: new AbortController().signal });
       },
     },
   });

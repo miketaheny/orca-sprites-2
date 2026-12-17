@@ -85,7 +85,44 @@ export async function provision(
           result.checkpoint === cp &&
           result.sprite_name === name,
       );
-      child = identity(result.sprite, org, name);
+      const receipt = result.sprite;
+      if (receipt.id === undefined) {
+        // Some Fly fork events carry volume and lineage but no public ID.
+        // list/info omit lineage. Compare the raw control-plane records too.
+        const metadata = (target: string) =>
+          run("api", "--org", org, "/v1/sprites/" + target);
+        requireMatch(
+          receipt.name === name &&
+            receipt.organization === org &&
+            typeof receipt.ref === "string" &&
+            receipt.ref.trim() &&
+            typeof receipt.rootfs_volume_id === "string" &&
+            receipt.rootfs_volume_id.trim() &&
+            receipt.fork_origin?.checkpoint_id === cp,
+        );
+        const base = await metadata(r.source);
+        requireMatch(
+          identity(base, org, r.source) === source &&
+            typeof base.ref === "string" &&
+            base.ref.trim() &&
+            base.ref !== receipt.ref &&
+            typeof base.rootfs_volume_id === "string" &&
+            base.rootfs_volume_id.trim() &&
+            base.rootfs_volume_id !== receipt.rootfs_volume_id &&
+            receipt.fork_origin.source_compute_ref === base.ref,
+        );
+        const raw = await metadata(name);
+        child = identity(raw, org, name);
+        requireMatch(
+          raw.ref === receipt.ref &&
+            raw.rootfs_volume_id === receipt.rootfs_volume_id &&
+            raw.fork_origin?.checkpoint_id === cp &&
+            raw.fork_origin.source_compute_ref === base.ref &&
+            identity(await fly("info", name), org, name) === child,
+        );
+      } else {
+        child = identity(receipt, org, name);
+      }
       requireMatch(child !== source);
     }
     stage = "Auto-idle verification";

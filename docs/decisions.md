@@ -8,7 +8,7 @@ Use Fly's structured CLI responses. Create skips the console. A current-state fo
 
 ## Verification boundaries
 
-Check the organization on prefix listings and require matching returned names and IDs. Check the fork source and checkpoint receipt. Compare the child ID around configuration reads and require a boolean auto-idle value. Only a verified false value permits a child-only update. Read back afterward. An incomplete receipt, including missing nested fork identity, leaves the operation unresolved even if Fly created the Sprite.
+Check the organization on prefix listings and require matching returned names and IDs. Check the fork source and checkpoint receipt. Compare the child ID around configuration reads and require a boolean auto-idle value. Only a verified false value permits a child-only update. Read back afterward. Some fork receipts omit the public child ID. Compare the returned reference and volume with raw Fly metadata, verify the source ID and reference and checkpoint lineage, and require agreement on the child ID from metadata, info and list. A name alone never authorizes a settings change. Missing or inconsistent evidence leaves the operation unresolved even if Fly created the Sprite.
 
 Fly CLI operations address names. Identity checks cannot make a subsequent update atomic with a lookup. Avoid simultaneous deletion, replacement or renaming. Reservations coordinate callers on this host only. Moonpool never replays a failed command. Fly manages its own authentication and can renew a rejected credential internally.
 
@@ -17,3 +17,8 @@ Fly CLI operations address names. Identity checks cannot make a subsequent updat
 Host API 1.10 offers no ownership-scoped SSH disconnect or reliable per-Sprite accounting of client traffic and active work. A saved target's reconnect preference governs future connections. The plugin owns no SSH session, tunnel, agent or heartbeat to release. It never disconnects an external session based on silence, stale observations or a workspace change.
 
 Offline tests verify command boundaries and non-interference with open local sockets. They cannot establish live service behavior, real suspension timing or whether a particular external client's traffic counts as activity.
+
+
+## Cancellation
+
+Each CLI command has its own POSIX process group. A panel abort, worker shutdown or operation deadline cancels only the outstanding local group, including any metadata helper. The worker waits for process closure and removes temporary files. Cancelling a CLI process cannot recall an accepted Fly write. The reservation remains if any write may have started. An abrupt host crash bypasses normal cleanup.

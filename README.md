@@ -9,13 +9,13 @@ Moonpool checks automatic idle shutdown on the new Sprite and enables it if disa
 
 ## Requirements
 
-Use Orca with trusted workers and a signed-in Fly CLI supporting Sprites 2 (CLI contract checked against 0.5.35). The worker runs under your local account and invokes `fly` in a separate directory. It searches Homebrew, standard Unix paths and `~/.fly/bin`. It uses the Fly login and honors `FLY_CONFIG_DIR`. It ignores environment tokens and workspace defaults.
+Use local Orca on macOS or Linux with trusted workers and a signed-in Fly CLI supporting Sprites 2 (CLI contract checked against 0.5.35). Fork verification may also use the CLI’s authenticated, read-only metadata endpoint through curl. The worker runs under your local account and invokes `fly` in a separate directory. It searches Homebrew, standard Unix paths and `~/.fly/bin`. It uses the Fly login and honors `FLY_CONFIG_DIR`. It ignores environment tokens and workspace defaults.
 
 ## Sleep and connections
 
 Fly decides when to suspend. Auto-idle verification confirms a setting only. An open Moonpool panel adds no session. Moonpool never tests a port, starts a proxy or forces suspension. A listener alone says little about real traffic. A silent agent may still be working or waiting for input.
 
-Prefer short-lived, on-demand links. Orca SSH can send keepalives. Disable reconnect on launch for a saved target and explicitly disconnect the active link when safe. Check every agent and client first, including parallel work and pending prompts. If unsure, leave it connected. Closing a tab or changing reconnect settings may leave a connection open. External links, traffic and services can prevent sleep. Moonpool cannot control those links or guarantee that external quiet work keeps running.
+Run Moonpool in a **local Orca workspace**. No remote target is needed. For an on-demand connection, open a local terminal and run a one-shot command such as `fly sprites exec --no-port-forward --org ORG --sprite NAME -- pwd` only when you want to use the Sprite. This can wake it. Let the command exit and avoid background forwarding or an attached remote workspace. Orca SSH can send keepalives. Disable reconnect on launch for a saved target and explicitly disconnect the active link when safe. Check every agent and client first, including parallel work and pending prompts. If unsure, leave it connected. Closing a tab or changing reconnect settings may leave a connection open. External links, traffic and services can prevent sleep. Moonpool cannot control those links or guarantee that external quiet work keeps running.
 
 ## Uncertain outcomes
 

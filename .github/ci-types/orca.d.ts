@@ -164,6 +164,7 @@ declare module "orca/worker" {
         name: K,
         handler: (
           input: PluginRequestInput<K>,
+          context: { signal: AbortSignal },
         ) => PluginRequestOutput<K> | Promise<PluginRequestOutput<K>>,
       ): Disposable;
       post<K extends keyof PluginPanelEvents>(

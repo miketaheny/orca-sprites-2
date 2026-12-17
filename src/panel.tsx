@@ -137,10 +137,10 @@ export default function Panel() {
       )}
       <Card title="Automatic sleep">
         <Text>
-          Moonpool opens no connection. External SSH or Orca links can keep a
-          Sprite awake. Disconnect them after traffic and all agent work have
-          finished, including agents waiting for input. Turn off reconnect on
-          launch.
+          Use local Orca without a saved remote link. Connect only on demand.
+          SSH can keep a Sprite awake. Disconnect after traffic and all agent
+          work finish, including agents waiting for input. Turning off reconnect
+          on launch leaves an open connection active.
         </Text>
       </Card>
     </Stack>
